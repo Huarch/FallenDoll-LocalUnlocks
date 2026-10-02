@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "checks": [
+    "both partial-install failures restore all original target bytes",
+    "exact prologues relocate and restore; allocator mismatch changes no target",
+    "original appearance is returned until a local selection exists",
+    "appearance writes are captured locally; read copies restore pubic visibility, color and all remaining fields",
+    "other roles and caller source buffers remain unchanged; engine allocator owns output copies",
+    "file reload retains appearance independently of the game session",
+    "cold player snapshot does not receive a synthetic appearance",
+    "oversized arrays, nonfinite values and readiness loss suppress writes without replacing local values",
+    "corrupt primary file recovers the backup; subsequent save preserves that valid backup",
+    "invalid primary and backup create no synthetic appearance",
+    "all output and source buffers released with the matching allocator"
+  ],
+  "runtime_verified": false,
+  "scope": "private native handlers and two actual MinHook targets; no game code executed"
+}

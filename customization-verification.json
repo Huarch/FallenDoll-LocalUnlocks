@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "checks": [
+    "no UI changes before verified isolation; local pubic and affinity controls open afterwards",
+    "pubic off/on retains normal color-widget behavior and nail custom-mode dependency",
+    "role-specific slider visibility and existing tattoo counts remain unchanged",
+    "loss of isolation restores local widget states; unknown roles do not open controls",
+    "lobby CustomData and room FemaleData are scoped to the selected role",
+    "actual helper handshake rejects stale nonce, changed process, wrong executable and disabled guard before UI unlock",
+    "pending startup leaves real UI locked, then recovered verified probe opens it; later stale status restores controls",
+    "all distribution Lua modules parse"
+  ],
+  "runtime_verified": false,
+  "scope": "actual Lua modules with private UI/native-response fixtures"
+}

@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "checks": [
+    "pose: transient create failure 0 rolls back before successful retry",
+    "pose: transient create failure 5 rolls back before successful retry",
+    "pose: transient create failure 9 rolls back before successful retry",
+    "pose: activation failure after full installation removes every patch before retry",
+    "pose: persistent failure stops after eight clean attempts without readiness",
+    "pose: changed helper bytes after rollback prevent all retry attempts",
+    "pose: preflight repeated on retry; changed helper refuses installation",
+    "pose: unsupported original target bytes never install or retry",
+    "appearance: transient create failure 0 rolls back before successful retry",
+    "appearance: transient create failure 1 rolls back before successful retry",
+    "appearance: activation failure after full installation removes every patch before retry",
+    "appearance: persistent failure stops after eight clean attempts without readiness",
+    "appearance: changed helper bytes after rollback prevent all retry attempts",
+    "appearance: preflight repeated on retry; changed helper refuses installation",
+    "appearance: unsupported original target bytes never install or retry"
+  ],
+  "game_accessed": false,
+  "actual_game_startup_verified": false
+}

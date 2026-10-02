@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "checks": [
+    "no notification before valid UI context and all helpers ready",
+    "one startup toast via exact mapped Blueprint and native UMG/FText calls",
+    "startup expires and never repeats after role/world changes",
+    "automatic restore still executes; only invoked manager preset success tips removed",
+    "failed original restore cleans success tip and preserves original error/return values",
+    "manual preset tip once; duplicate event/automatic restore does not remove or repeat it",
+    "later deliberate load can notify again; expiration leaves other game tips untouched",
+    "failed widget load retries only when ready; new session notifies once; travel cleans own widget",
+    "all runtime Lua modules parse"
+  ],
+  "actual_lua": true,
+  "umg_simulated": true,
+  "game_controlled": false,
+  "actual_game_notifications_verified": false
+}

@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "checks": [
+    "real production DLL and Lua loader reject Python before hashing/hooking any game target",
+    "old responses cannot satisfy a new synchronous nonce; verified responses enable by default without UI calls",
+    "wrong executable, counter and version responses rejected",
+    "same-process identity pinned across later status probes",
+    "actual Lua controller retains pending clean installation probe and recovers without reopening or hot reload",
+    "unverified pending build is permanently disabled rather than retried"
+  ],
+  "runtime_verified": false,
+  "game_controlled": false
+}

@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "checks": [
+    "transient create failure at 0 restores all seven targets before successful retry",
+    "transient create failure at 3 restores all seven targets before successful retry",
+    "transient create failure at 6 restores all seven targets before successful retry",
+    "activation failure after all seven hooks were active rolls back every patch before retry",
+    "persistent transient failure stops after eight fully rolled-back attempts; never reports ready",
+    "unsupported target bytes never install or schedule a retry"
+  ],
+  "game_accessed": false,
+  "actual_game_startup_verified": false
+}

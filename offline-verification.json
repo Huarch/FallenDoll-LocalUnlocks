@@ -1,0 +1,16 @@
+{
+  "passed": [
+    "block_and_threads",
+    "batch_mismatch",
+    "duplicate_target",
+    "lua_load_and_tamper",
+    "lua_stale_status",
+    "production_wrong_host",
+    "production_wrong_hash"
+  ],
+  "real_native_detours": true,
+  "real_lua_loadlib": true,
+  "game_process_used": false,
+  "game_runtime_verified": false,
+  "limitation": "Synthetic native stubs validate interception mechanics, not real clothing requests or full network coverage."
+}

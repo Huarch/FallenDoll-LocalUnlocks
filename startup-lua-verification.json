@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "checks": [
+    "recovery initializes local modules once; startup notification gated by pose_ready=True, appearance_ready=True",
+    "recovery initializes local modules once; startup notification gated by pose_ready=False, appearance_ready=True",
+    "recovery initializes local modules once; startup notification gated by pose_ready=True, appearance_ready=False",
+    "failed isolation keeps all local mutations and unlock initialization disabled"
+  ],
+  "native_status_simulated": true,
+  "game_used": false
+}

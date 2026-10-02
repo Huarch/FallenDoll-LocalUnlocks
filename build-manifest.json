@@ -1,0 +1,10 @@
+{
+  "version": "0.8.6-startup-recovery-candidate",
+  "native": "0.4.0-startup-recovery-candidate",
+  "runtime_verified": false,
+  "compiler": "C:\\Users\\zhifu\\scoop\\apps\\mingw-mstorsjo-llvm-ucrt\\current\\bin\\clang.EXE",
+  "dll_sha256": "5358883fcbc5dd96676bec737190872e1dc441f7592264f3d0569bad6a49072e",
+  "clothing_dll_sha256": "5828bc8ef8311c02ee93344ee502ef360ce0a80b94f21c136f197258a5ca8ea3",
+  "card_catalogue_count": 604,
+  "role_catalogue_count": 10
+}
