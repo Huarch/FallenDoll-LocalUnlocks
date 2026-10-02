@@ -1,1 +1,1 @@
-50d7b2bb183d35297df8334a836489e8bdbb3d7bc78a5fc96402043222fc7fc7  FDLocalUnlocks-Playtest-v0.8.8-candidate.zip
+a192299a999d0e20341926db82ec2665651bc40da5b0d64d991c35db892600ed  FDLocalUnlocks-Playtest-v0.8.8.zip

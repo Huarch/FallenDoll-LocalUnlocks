@@ -4,7 +4,7 @@ Private archive of the independent Fallen Doll Playtest local unlock Mod, v0.8.8
 
 ## Install
 
-Use the verified package in `dist/FDLocalUnlocks-Playtest-v0.8.8-candidate.zip`, or run `Install-ClothingGuard.ps1` from this repository on the supported Windows installation. Pass `-GameRoot` for a different installation path. The installer validates the exact game build, backs up the existing Mod and preserves local save files. A manual game restart is required.
+Use the verified package in `dist/FDLocalUnlocks-Playtest-v0.8.8.zip`, or run `Install-ClothingGuard.ps1` from this repository on the supported Windows installation. Pass `-GameRoot` for a different installation path. The installer validates the exact game build, backs up the existing Mod and preserves local save files. A manual game restart is required.
 
 See README.md for features, isolation rules, rollback and performance changes. This repository is independent of the public MotionBridge and MotionBridge-GameMod repositories.
 

@@ -17,3 +17,5 @@ deployment-*.json
 *.key.local
 *.pak
 *.Cache
+
+/FDLocalUnlocks-Playtest-*.zip

@@ -1,5 +1,5 @@
 {
-  "version": "0.8.8-performance-candidate",
+  "version": "0.8.8",
   "edition": "Playtest",
   "scope": "cache background probes and object/role queries; publish outfits on change; update UI attributes only when different; native isolation/progression/saves unchanged",
   "exe_sha256": "290760a7b8c57d4a841fb3484f3159aec8f3164cb9a797e185c60f851b51f57d",

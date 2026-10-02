@@ -1,0 +1,55 @@
+{
+  "passed": true,
+  "archive": "FDLocalUnlocks-Playtest-v0.8.8.zip",
+  "sha256": "a192299a999d0e20341926db82ec2665651bc40da5b0d64d991c35db892600ed",
+  "payload_count": 19,
+  "dlls": {
+    "fd_clothing_guard_v05.dll": {
+      "exports": [
+        "fd_clothing_guard_probe",
+        "luaopen_fd_clothing_guard"
+      ],
+      "imports": [
+        "bcrypt.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-private-l1-1-0.dll",
+        "KERNEL32.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll"
+      ]
+    },
+    "fd_pose_unlock_v04.dll": {
+      "exports": [
+        "fd_pose_unlock_probe",
+        "luaopen_fd_pose_unlock"
+      ],
+      "imports": [
+        "bcrypt.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-private-l1-1-0.dll",
+        "KERNEL32.dll"
+      ]
+    },
+    "fd_appearance_local_v02.dll": {
+      "exports": [
+        "fd_appearance_local_probe",
+        "luaopen_fd_appearance_local"
+      ],
+      "imports": [
+        "bcrypt.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-private-l1-1-0.dll",
+        "KERNEL32.dll"
+      ]
+    }
+  },
+  "private_files_excluded": true,
+  "runtime_verified": false
+}

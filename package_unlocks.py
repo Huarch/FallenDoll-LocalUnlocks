@@ -31,14 +31,14 @@ dlls={name:inspect_dll(ROOT/'fd_clothing_guard/Scripts'/name,exports) for name,e
     ('fd_clothing_guard_v05.dll',['fd_clothing_guard_probe','luaopen_fd_clothing_guard']),
     ('fd_pose_unlock_v04.dll',['fd_pose_unlock_probe','luaopen_fd_pose_unlock']),
     ('fd_appearance_local_v02.dll',['fd_appearance_local_probe','luaopen_fd_appearance_local']))}
-files=['README.md','Install-ClothingGuard.ps1','Uninstall-ClothingGuard.ps1','package-manifest.json','build-manifest.json','guard-build-manifest.json','startup-verification.json','verify_startup.py','offline-verification.json','verify_native.py','verify_startup_lua.py','startup-lua-verification.json','vendor-manifest.json','pose-catalogue.json','pose-verification.json','pose-interface-verification.json','local-verification.json','build.py','build_pose.py','package_unlocks.py','verify_pose.py','verify_pose_interface.py','verify_local.py','lua-interface-fixture.lua','generate_pose_catalogue.py','build_appearance.py','verify_appearance.py','verify_customization.py','appearance-build-manifest.json','appearance-verification.json','customization-verification.json']
+files=['README.md','REPOSITORY.md','requirements-dev.txt','docs/TECHNICAL_NOTES.md','Install-ClothingGuard.ps1','Uninstall-ClothingGuard.ps1','package-manifest.json','build-manifest.json','guard-build-manifest.json','startup-verification.json','verify_startup.py','offline-verification.json','verify_native.py','verify_startup_lua.py','startup-lua-verification.json','vendor-manifest.json','pose-catalogue.json','pose-verification.json','pose-interface-verification.json','local-verification.json','build.py','build_pose.py','package_unlocks.py','verify_pose.py','verify_pose_interface.py','verify_local.py','lua-interface-fixture.lua','generate_pose_catalogue.py','build_appearance.py','verify_appearance.py','verify_customization.py','appearance-build-manifest.json','appearance-verification.json','customization-verification.json']
 files+=['verify_performance.py','performance-verification.json']
 files+=['verify_customization_names.py','customization-name-verification.json','regression/customization-v086.lua']
 files+=['verify_notifications.py','notification-verification.json','verify_unlock_startup.py','unlock-startup-verification.json']
 files+=['fd_clothing_guard/'+name for name in PAYLOAD]
 files+=[p.relative_to(ROOT).as_posix() for p in sorted((ROOT/'native').iterdir()) if p.suffix in ('.c','.h')]
 files+=[p.relative_to(ROOT).as_posix() for p in sorted((ROOT/'vendor/minhook').rglob('*')) if p.is_file()]
-archive=ROOT/'FDLocalUnlocks-Playtest-v0.8.8-candidate.zip'
+archive=ROOT/'FDLocalUnlocks-Playtest-v0.8.8.zip'
 with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
     for name in files:z.write(ROOT/name,name)
 with zipfile.ZipFile(archive) as z:
