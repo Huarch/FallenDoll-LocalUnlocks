@@ -1,6 +1,6 @@
 # FallenDoll Local Unlocks · v0.8.8
 
-Fallen Doll **Playtest** 本地解锁 Mod，默认开启，无快捷键。需要已有 UE4SS；仅支持安装脚本校验通过的游戏版本。
+Fallen Doll **Playtest** 本地解锁 Mod，默认开启，无快捷键。完整包已包含兼容 UE4SS，仅支持安装脚本校验通过的游戏版本。
 
 ## 功能
 
@@ -11,17 +11,17 @@ Fallen Doll **Playtest** 本地解锁 Mod，默认开启，无快捷键。需要
 
 ## 安装与更新
 
-1. 从 [Releases](https://github.com/Huarch/FallenDoll-LocalUnlocks/releases/latest) 下载并解压安装包。
+1. 从 [Releases](https://github.com/Huarch/FallenDoll-LocalUnlocks/releases/latest) 下载并解压 `FDLocalUnlocks-Playtest-v0.8.8-with-UE4SS.zip`。
 2. 在解压目录打开 PowerShell，运行：
 
    ```powershell
    .\Install-ClothingGuard.ps1
    ```
 
-   游戏目录不在默认位置时，增加 `-GameRoot "游戏目录"`。正在运行的游戏可增加 `-StageForNextLaunch` 暂存更新。
+   游戏目录不在默认位置时，增加 `-GameRoot "游戏目录"`。已安装同版 UE4SS 时，正在运行的游戏可增加 `-StageForNextLaunch` 暂存 Mod 更新；首次安装或更新 UE4SS 需先退出游戏。
 3. 手动启动或重启游戏后生效。
 
-更新会自动备份现有 Mod，并保留本地存档。
+完整包自动安装 UE4SS 和 Mod；已有 UE4SS 配置、其他 Mod 和本地存档会保留。纯 Mod 包适用于已有兼容 UE4SS 的安装。
 
 ## 存档隔离
 
@@ -35,7 +35,7 @@ Fallen Doll **Playtest** 本地解锁 Mod，默认开启，无快捷键。需要
 
 未购操作角色的选择只保留在当前游戏进程；服务端是否接受未购内容的成长由服务器决定。
 
-卸载时先退出游戏，再运行 `Uninstall-ClothingGuard.ps1`。下次启动恢复原账户外观，本地存档保留在卸载备份中。
+卸载时先退出游戏，再运行 `Uninstall-ClothingGuard.ps1`。下次启动恢复原账户外观，本地存档保留在卸载备份中。UE4SS 会保留，供其他 Mod 使用。
 
 ## v0.8.8 更新
 

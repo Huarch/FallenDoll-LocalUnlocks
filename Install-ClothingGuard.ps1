@@ -10,8 +10,9 @@ $exe = Join-Path $root 'Paralogue\Binaries\Win64\Paralogue-Win64-Shipping.exe'
 $mods = Join-Path $root 'Paralogue\Binaries\Win64\ue4ss\Mods'
 $target = [IO.Path]::GetFullPath((Join-Path $mods 'fd_clothing_guard'))
 $manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'package-manifest.json') -Raw | ConvertFrom-Json
-if ($root -notmatch 'Playtest' -or !(Test-Path -LiteralPath $exe) -or !(Test-Path -LiteralPath $mods)) {
-    throw 'Select the exact supported Playtest installation with UE4SS.'
+$bundledUE4SS = Test-Path -LiteralPath (Join-Path $PSScriptRoot 'ue4ss-runtime-manifest.json')
+if ($root -notmatch 'Playtest' -or !(Test-Path -LiteralPath $exe) -or (!(Test-Path -LiteralPath $mods) -and !$bundledUE4SS)) {
+    throw 'Select the exact supported Playtest installation; use the complete package if UE4SS is not installed.'
 }
 if ([IO.Path]::GetDirectoryName($target) -ne [IO.Path]::GetFullPath($mods)) { throw 'Invalid owned Mod directory.' }
 if ((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant() -ne $manifest.exe_sha256) {
@@ -74,7 +75,9 @@ if (Test-Path -LiteralPath $target) {
         throw 'Existing Mod ownership or resolved target does not match; refusing overwrite.'
     }
 }
+if ($bundledUE4SS) { & (Join-Path $PSScriptRoot 'Install-UE4SS.ps1') -GameRoot $root -DryRun }
 if ($DryRun) { Write-Output 'Exact Playtest and payload verified. No installation or game action performed.'; return }
+if ($bundledUE4SS) { & (Join-Path $PSScriptRoot 'Install-UE4SS.ps1') -GameRoot $root }
 $backup = Join-Path $root ('FDClothingGuard-backups\install-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fffffff'))
 New-Item -ItemType Directory -Path $backup -Force | Out-Null
 $modsFile = Join-Path $mods 'mods.txt'

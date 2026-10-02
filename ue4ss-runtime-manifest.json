@@ -1,0 +1,17 @@
+{
+  "edition": "Playtest",
+  "engine": "5.7",
+  "version": "3.0.1-1093 with Playtest compatibility fixes",
+  "upstream_archive_sha256": "f4e2cef8a8d5885ff3adcd017154c9062e3ee2c8ab4d3ffecfb11b8c1c4cb69c",
+  "patched_dll_sha256": "fe439e413adeb048b38243a0e3ea878459b7f879237e20b56845ea121f5316e5",
+  "compatibility_source": "https://github.com/Huarch/RE-UE4SS/commit/063a61c2f7131f5412cb87f652c788b05de52cc4",
+  "payload": {
+    "dwmapi.dll": "0c30d47b9a6722ada9240a7746b3d165c5220c750438a7a58d9d4a825a4fc7e7",
+    "ue4ss\\LICENSE": "99e1d8f8b7cb68e8b2313380ae3b0c8115e39dfbc443fcf21fd67ab74ce1d57e",
+    "ue4ss\\Mods\\shared\\Types.lua": "d246b8b26ee7ee38e8cd12bd7530e60b318dfd45e05260b8d75ea35bdb482a9b",
+    "ue4ss\\Mods\\shared\\UEHelpers\\UEHelpers.lua": "7476f02eef0c87bfeab169f2ffe2e704363faeaae4bf9f1bda574b1e34f4a0e9",
+    "ue4ss\\UE4SS-settings.ini": "57f5746895df9d526bae3ef64dac1555b46f9e19b9f9c30b399eb12ac3f20731",
+    "ue4ss\\UE4SS.dll": "fe439e413adeb048b38243a0e3ea878459b7f879237e20b56845ea121f5316e5",
+    "ue4ss\\UE4SS_Signatures\\FName_Constructor.lua": "a4b674e27a8e505433346c3069c6b178dc9e76d0bf233990c88752901005d297"
+  }
+}

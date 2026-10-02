@@ -17,6 +17,12 @@ README 已精简。运行逻辑与已验证的 v0.8.8 一致，本次发布仅�
 
 ### 安装
 
-下载并解压 `FDLocalUnlocks-Playtest-v0.8.8.zip`，运行 `Install-ClothingGuard.ps1`，再手动启动或重启游戏。需要已有 UE4SS，仅支持安装脚本校验通过的 Playtest 版本。更新会备份 Mod 并保留本地存档。
+推荐下载并解压 **`FDLocalUnlocks-Playtest-v0.8.8-with-UE4SS.zip`**，运行 `Install-ClothingGuard.ps1`，再手动启动游戏。完整包已包含匹配 Playtest 的 UE4SS，首次安装或更新 UE4SS 时请先退出游戏。安装会备份更换的文件，并保留已有 UE4SS 配置、其他 Mod 和本地存档。
+
+已有兼容 UE4SS 时，也可使用原来的 `FDLocalUnlocks-Playtest-v0.8.8.zip` 纯 Mod 包。仅支持安装脚本校验通过的 Playtest 版本。
 
 附件 `SHA256SUMS.txt` 可用于校验安装包。Desktop/VR 的实际表现需分别确认。
+
+### UE4SS 完整包补充
+
+包含已验证的 Playtest 兼容 DLL、加载器、配置、FName 签名及必要共享 Lua 文件，保留 MIT 许可证；不包含日志、调试符号、其他 Mod 或用户存档。安装脚本通过 8 项独立目录检查；本次未启动或操作游戏，首次完整安装后的游戏表现仍需手动确认。

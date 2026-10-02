@@ -4,7 +4,7 @@ Private archive of the independent Fallen Doll Playtest local unlock Mod, v0.8.8
 
 ## Install
 
-Use the verified package in `dist/FDLocalUnlocks-Playtest-v0.8.8.zip`, or run `Install-ClothingGuard.ps1` from this repository on the supported Windows installation. Pass `-GameRoot` for a different installation path. The installer validates the exact game build, backs up the existing Mod and preserves local save files. A manual game restart is required.
+Use the complete package in `dist/FDLocalUnlocks-Playtest-v0.8.8-with-UE4SS.zip`, or run `Install-ClothingGuard.ps1` from this repository on the supported Windows installation. Pass `-GameRoot` for a different installation path. The installer validates the exact game build, backs up the existing Mod and preserves local save files. A manual game restart is required. The complete package installs the verified Playtest UE4SS runtime when needed, preserves existing settings/shared Lua files and other Mods, and backs up replaced runtime files. An unrelated dwmapi.dll loader is refused. UE4SS is retained when uninstalling only this Mod.
 
 See README.md for features, isolation rules, rollback and performance changes. This repository is independent of the public MotionBridge and MotionBridge-GameMod repositories.
 
@@ -28,3 +28,7 @@ The native DLLs are unchanged from v0.8.7. Native build and fixture scripts requ
 The recorded performance reductions are simulated Lua call counts, not measured FPS gains. Actual rendering, server progression acceptance and Desktop/VR behavior require separate game testing.
 
 The repository and distribution exclude local outfit/appearance saves, game packages, signed script caches and live diagnostic responses. Third-party license notices remain included.
+
+## Complete package
+
+Run `python verify_installer.py` to check fresh installation, updates, loader conflicts and save preservation in isolated game-directory fixtures. No game is launched. Then run `python package_with_ue4ss.py` to build the complete asset using the original Mod ZIP and the hash-verified UE4SS inputs. Compatibility source and license details are in THIRD_PARTY_NOTICES.md.

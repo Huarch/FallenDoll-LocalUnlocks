@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "archive": "FDLocalUnlocks-Playtest-v0.8.8-with-UE4SS.zip",
+  "sha256": "871a23a86811600f4f20f1f39a5e27d0a792953f0c09f1a4f111c3885bdb14b3",
+  "mod_payload_count": 19,
+  "ue4ss_runtime_count": 7,
+  "patched_ue4ss_sha256": "fe439e413adeb048b38243a0e3ea878459b7f879237e20b56845ea121f5316e5",
+  "other_mods_and_user_files_excluded": true,
+  "game_controlled": false,
+  "fresh_game_launch_verified": false
+}

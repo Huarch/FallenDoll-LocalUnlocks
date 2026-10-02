@@ -3,3 +3,5 @@
 *.dll binary
 *.zip binary
 * whitespace=cr-at-eol,-blank-at-eof
+# Bundled upstream runtime inputs retain their verified bytes.
+ue4ss-runtime/** -whitespace

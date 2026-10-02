@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "checks": [
+    "fresh dry run validates actual game/runtime hashes without creating files",
+    "fresh real installer lays out all seven UE4SS and nineteen Mod payload files and enables the Mod",
+    "closed-game runtime update backs up the replaced DLL and preserves settings/shared Lua, unrelated Mods and all four save files",
+    "simulated running process refuses UE4SS replacement even with staging, without changing files",
+    "simulated running process allows Mod-only staging when the bundled runtime is already compatible",
+    "unrelated loader is rejected before any runtime or Mod installation",
+    "tampered bundled input is rejected before writes",
+    "protected live game executable and script package hashes remain unchanged; no game was launched or controlled"
+  ],
+  "powershell_installer_executed": true,
+  "game_controlled": false,
+  "actual_game_directory_written": false,
+  "running_process_simulated": true,
+  "fresh_game_launch_verified": false
+}
