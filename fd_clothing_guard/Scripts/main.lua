@@ -113,7 +113,7 @@ local function start_local()
     if unlock_ok then unlocks=unlock_controller else log('pose/role candidate unavailable: '..tostring(unlock_controller)) end
     local appearance_ok,appearance_controller=pcall(function() return dofile(directory..'appearance.lua').open(directory,json,log) end)
     if appearance_ok then appearance=appearance_controller else log('appearance candidate unavailable: '..tostring(appearance_controller)) end
-    log('v0.8.12 loaded; complete local tattoo selector with native appearance isolation; actual rendering requires in-game confirmation')
+    log('v0.8.13 loaded; native FString role comparison fallback for full tattoo selector; actual rendering requires in-game confirmation')
 end
 if status.ready~=true then
     log('POSE/ROLE not initialized for this process: waiting for verified clothing isolation; previous pose-response files are stale')

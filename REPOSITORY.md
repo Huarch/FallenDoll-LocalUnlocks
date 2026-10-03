@@ -1,10 +1,10 @@
 # FallenDoll-LocalUnlocks
 
-Private archive of the independent Fallen Doll Playtest local unlock Mod, v0.8.12.
+Private archive of the independent Fallen Doll Playtest local unlock Mod, v0.8.13.
 
 ## Install
 
-Use the complete package in `dist/FDLocalUnlocks-Playtest-v0.8.12-with-UE4SS.zip`, or run `Install-ClothingGuard.ps1` from this repository on the supported Windows installation. Pass `-GameRoot` for a different installation path. The installer validates the exact game build, backs up the existing Mod and preserves local save files. A manual game restart is required. The complete package installs the verified Playtest UE4SS runtime when needed, preserves existing settings/shared Lua files and other Mods, and backs up replaced runtime files. An unrelated dwmapi.dll loader is refused. UE4SS is retained when uninstalling only this Mod.
+Use the complete package in `dist/FDLocalUnlocks-Playtest-v0.8.13-with-UE4SS.zip`, or run `Install-ClothingGuard.ps1` from this repository on the supported Windows installation. Pass `-GameRoot` for a different installation path. The installer validates the exact game build, backs up the existing Mod and preserves local save files. A manual game restart is required. The complete package installs the verified Playtest UE4SS runtime when needed, preserves existing settings/shared Lua files and other Mods, and backs up replaced runtime files. An unrelated dwmapi.dll loader is refused. UE4SS is retained when uninstalling only this Mod.
 
 See README.md for features, isolation rules, rollback and performance changes. This repository is independent of the public MotionBridge and MotionBridge-GameMod repositories.
 

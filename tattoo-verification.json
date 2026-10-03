@@ -10,7 +10,9 @@
     "incomplete enum or missing original subscriber leaves selectors and native handlers untouched",
     "foreign-world managers are rejected before binding and before clicks; original controls restore without applying",
     "failed bridge detachment leaves an inert rooted object that cannot be reused for a new UI",
-    "forty recreated menus reuse detached bridges without new allocations or exhausting the instance limit"
+    "forty recreated menus reuse detached bridges without new allocations or exhausting the instance limit",
+    "actual userdata with failing ToString resolves YanShi and ADA through verified pure native string comparison; full UI selection reaches ID9; unknown roles stop clicks",
+    "AngelScript enum package and exact-name discovery both supply the validated full catalogue when the native package path is absent"
   ],
   "actual_lua": true,
   "umg_and_delegates_simulated": true,

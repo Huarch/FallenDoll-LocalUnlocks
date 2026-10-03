@@ -3,21 +3,55 @@ local M={}
 function M.open(log,directory,verify)
     directory=directory or assert(debug.getinfo(1,'S').source:gsub('^@',''):match('^(.*[/\\])'))
     local objects=dofile(directory..'object_cache.lua').open(2)
-    local tattoos=dofile(directory..'tattoos.lua').open(log,verify)
     local originals,reported,reasons={},{},{}
     local waiting_for_widget=false
     local names={alet=true,erika=true,anya=true,celia=true,elizabeth=true,juzi=true,talon=true,galatea=true,yanshi=true,ada=true}
+    local known_roles={'Alet','Erika','Anya','Celia','Elizabeth','Juzi','Talon','Galatea','YanShi','ADA'}
+    local string_library,string_compare,last_role,last_string_problem
     local function read(o,key) local ok,v=pcall(function() return o[key] end);if ok then return v end end
     local function valid(o) return o and o:IsValid() end
+    local function compare_role(value)
+        if type(value)~='userdata' then return end
+        if not valid(string_library) or not valid(string_compare) then
+            local library=StaticFindObject('/Script/Engine.Default__KismetStringLibrary')
+            local compare=StaticFindObject('/Script/Engine.KismetStringLibrary:EqualEqual_StriStri')
+            if not valid(library) or not valid(compare) then return end
+            local fields={};local count=0
+            compare:ForEachProperty(function(p)
+                fields[p:GetFName():ToString()]=p:GetClass():GetFName():ToString();count=count+1
+            end)
+            assert(count==3 and fields.A=='StrProperty' and fields.B=='StrProperty'
+                and fields.ReturnValue=='BoolProperty','native role comparison signature differs')
+            string_library,string_compare=library,compare
+        end
+        -- Compare the original FString through the engine without converting
+        -- it to a Lua string. This handles broken ToString wrappers locally.
+        -- The last role still requires a fresh equality check on every use.
+        if last_role and string_compare(string_library,value,last_role)==true then return last_role end
+        for _,candidate in ipairs(known_roles) do
+            if candidate~=last_role and string_compare(string_library,value,candidate)==true then
+                last_role=candidate;return candidate
+            end
+        end
+    end
     local function role_name(value)
         if type(value)=='string' then return value end
         -- UE4SS StrProperty Get returns FString userdata, not a Lua string.
         -- Accept only the explicit conversion; never tostring an object address.
         if value~=nil then
             local okay,name=pcall(function() return value:ToString() end)
-            if okay and type(name)=='string' then return name end
+            if okay and type(name)=='string' and #name>0 then return name end
+            local matched,result=pcall(compare_role,value)
+            if matched and result then
+                if not last_string_problem then log('LOCAL role name resolved by native FString comparison; account data unchanged') end
+                last_string_problem='native comparison active'
+                return result
+            end
+            local problem=not matched and tostring(result) or (not okay and tostring(name) or 'empty conversion or unmatched role')
+            if last_string_problem~=problem then last_string_problem=problem;log('CUSTOMIZATION role conversion unavailable: '..problem) end
         end
     end
+    local tattoos=dofile(directory..'tattoos.lua').open(log,verify,role_name)
     local function waiting(ui,reason)
         local address=ui:GetAddress()
         if reasons[address]~=reason then

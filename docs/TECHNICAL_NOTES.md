@@ -1,8 +1,18 @@
-# Playtest 本地服装、姿势与角色候选 Mod v0.8.12
+# Playtest 本地服装、姿势与角色候选 Mod v0.8.13
 
 安装包位于 [dist](../dist/)，仓库验证说明见 [REPOSITORY.md](../REPOSITORY.md)。
 
 安装目录仍为独立的 `ue4ss/Mods/fd_clothing_guard`。默认开启，没有快捷键。仅支持清单中指定哈希的当前 Playtest；不适用于 Demo、Legacy049。Desktop/VR 各自的实际使用结果需分别确认。
+
+## v0.8.13 运行时角色名称转换回退
+
+用户报告新增目录未生效。当前 Playtest 的日志确认 v0.8.12 已加载且外观隔离就绪，但人物设置在读取角色名后提前退出。外部 VM_READ 检查确认当前 UI 的 `CustomData.Name` 和 `FemaleData.Name` 都是有效的 YanShi，实际纹身上限仍为 6，而非完整目录的 9；因此问题发生在 Lua 字符串转换阶段。
+
+本版保留正常 `FString:ToString` 路径；失败或返回空值时，将原 FString 交给原生纯比较函数 `KismetStringLibrary.EqualEqual_StriStri`，仅接受十个既有角色名。当前进程只读反射已确认它的原生入口及 A/B 两个 StrProperty 和 BoolProperty 返回签名，Lua 使用前再次校验。当前角色缓存每次使用仍重新比较原数据，切换角色不沿用旧身份；未知值拒绝操作。父人物设置与纹身模块共享该解析函数。无真实亲密 getter、账户数值、原生拦截或保存格式变更。
+
+后续旧日志显示角色名变为可用后，原模块仍未建立目录。原版枚举仅查询 `/Script/Paralogue` 且未找到时无日志返回。本版补充 `/Script/Angelscript` 和严格的枚举对象名称查找，仍逐项核对十个真实 ID、拒绝结束标记和歧义对象。找不到目录时记录具体原因，成功时记录实际枚举来源。
+
+增加实际 Lua userdata 的 ToString 抛错复现，通过 YanShi/ADA 的父 UI 与纹身完整选择路径，并确认编号 9 可分发、未知角色停止操作、稳定角色避免重复扫描全部名称。补充 AngelScript 包与对象名称查找检查。纯原生比较和 UMG 分发采用模拟；本版实际图案仍需手动重启验证。
 
 ## v0.8.12 完整纹身选择器
 

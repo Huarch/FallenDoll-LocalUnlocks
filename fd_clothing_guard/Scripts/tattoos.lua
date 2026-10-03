@@ -1,6 +1,6 @@
 -- Expand only the local tattoo selector. Account ownership/favor stay untouched.
 local M={}
-function M.open(log,verify)
+function M.open(log,verify,resolve_role)
     local states,bridges,pool,reported,signatures={},{},{},{},{}
     local catalogue,indices
     local hook_ready=false
@@ -33,6 +33,7 @@ function M.open(log,verify)
     end
     local function role(value)
         local s=text(value)
+        if (not s or #s==0) and resolve_role then s=resolve_role(value) end
         if s then s=s:lower();if canonical[s] then return s end end
     end
     local function style(value)
@@ -40,8 +41,22 @@ function M.open(log,verify)
     end
     local function load_catalogue()
         if catalogue then return true end
-        local enum=StaticFindObject('/Script/Paralogue.E_EnumAvatarCharacter')
-        if not valid(enum) then return false end
+        local enum
+        for _,path in ipairs({'/Script/Paralogue.E_EnumAvatarCharacter','/Script/Angelscript.E_EnumAvatarCharacter'}) do
+            local ok,object=pcall(StaticFindObject,path)
+            if ok and valid(object) then enum=object;break end
+        end
+        if not enum then
+            local ok,found=pcall(FindAllOf,'Enum')
+            if ok and type(found)=='table' then
+                for _,object in pairs(found) do
+                    if valid(object) and object:GetFullName():match('%.E_EnumAvatarCharacter$') then
+                        assert(not enum,'avatar enum lookup is ambiguous');enum=object
+                    end
+                end
+            end
+        end
+        assert(valid(enum),'runtime avatar enum unavailable in native or AngelScript package')
         local found,list,map={},{},{}
         for id=0,9 do
             local n=text(enum:GetNameByValue(id))
@@ -53,7 +68,7 @@ function M.open(log,verify)
         local count=0;for n in pairs(canonical) do assert(found[n],'avatar enum is missing '..n);count=count+1 end
         assert(count==10 and #list==10,'incomplete local tattoo catalogue')
         catalogue,indices=list,map
-        log('LOCAL tattoo catalogue ready: ten real avatar IDs; account affinity unchanged')
+        log('LOCAL tattoo catalogue ready: ten real avatar IDs; source='..enum:GetFullName()..'; account affinity unchanged')
         return true
     end
     local function active_data(ui)

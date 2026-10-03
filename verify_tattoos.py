@@ -6,6 +6,7 @@ from lupa import LuaRuntime
 ROOT=Path(__file__).resolve().parent
 lua=LuaRuntime(unpack_returned_tuples=True)
 lua.globals().fd_module=str(ROOT/'fd_clothing_guard/Scripts/tattoos.lua')
+lua.globals().fd_customization=str(ROOT/'fd_clothing_guard/Scripts/customization.lua')
 lua.execute(r'''
 logs={};changes={};native_calls={};hooks={};roots={};writes=0;allocations=0
 ready=true;enum_reads=0;favor_reads=0;favor_writes=0;serial=100;visible=true
@@ -231,6 +232,68 @@ assert(allocations==allocated)
 click('Button_Right');assert(changes[#changes].id==1)
 ''')
 checks.append('forty recreated menus reuse detached bridges without new allocations or exhausting the instance limit')
+lua.execute('''
+controller.restore();ui,selector,manager=fixture(true)
+selector.GetVisibility=function() return 0 end
+selector.GetRenderOpacity=function() return 1 end
+selector.SetVisibility=function() end;selector.SetRenderOpacity=function() end
+selector.UnlockLevel=5
+FindAllOf=function() return {ui} end
+local raw=assert(io.tmpfile());assert(type(raw)=='userdata')
+local methods=debug.getmetatable(raw).__index;local previous=methods.ToString
+methods.ToString=function() error('runtime FString wrapper conversion unavailable') end
+local underlying='YanShi';local comparisons=0
+ui.CustomData.Name=raw;ui.CustomData.TatooStyle=8
+local library=object('KismetStringLibrary','/Script/Engine.Default__KismetStringLibrary')
+local compare=object('Function','/Script/Engine.KismetStringLibrary:EqualEqual_StriStri')
+compare.ForEachProperty=function(_,callback)
+ for _,spec in ipairs({{'A','StrProperty'},{'B','StrProperty'},{'ReturnValue','BoolProperty'}}) do
+  local prop=object(spec[2],spec[1]);prop.GetClass=function() return object('FieldClass',spec[2]) end
+  callback(prop)
+ end
+end
+setmetatable(compare,{__call=function(_,lib,a,b)
+ assert(lib==library and a==raw and type(b)=='string');comparisons=comparisons+1
+ return underlying:lower()==b:lower()
+end})
+local find=StaticFindObject
+StaticFindObject=function(path)
+ if path=='/Script/Engine.Default__KismetStringLibrary' then return library end
+ if path=='/Script/Engine.KismetStringLibrary:EqualEqual_StriStri' then return compare end
+ return find(path)
+end
+local controls=dofile(fd_customization).open(function(s) logs[#logs+1]=s end,nil,function() return ready end)
+controls.tick(true);assert(selector.MaxIndex==9 and selector.CurrentIndex==8 and not selector.IsLock)
+click('Button_Right');assert(changes[#changes].id==9 and selector.TextBlock_Value.value=='ADA')
+local count=comparisons
+for i=1,100 do controls.tick(true) end
+assert(comparisons-count<=500,'steady role checks must use one fresh comparison, not a full catalogue scan')
+underlying='ADA';ui.CustomData.TatooStyle=9;controls.tick(true);click('Button_Right');assert(changes[#changes].id==0)
+underlying='UnknownRole';local before=#changes;click('Button_Right');assert(#changes==before)
+assert(favor_reads==0 and favor_writes==0)
+controls.tick(false);methods.ToString=previous;raw:close();StaticFindObject=find
+''')
+checks.append('actual userdata with failing ToString resolves YanShi and ADA through verified pure native string comparison; full UI selection reaches ID9; unknown roles stop clicks')
+lua.execute('''
+ui,selector,manager=fixture(true);controller=open()
+local find=StaticFindObject;local old_name=enum.GetFullName
+enum.GetFullName=function() return 'Enum /Script/Angelscript.E_EnumAvatarCharacter' end
+StaticFindObject=function(path)
+ if path=='/Script/Paralogue.E_EnumAvatarCharacter' then return nil end
+ if path=='/Script/Angelscript.E_EnumAvatarCharacter' then return enum end
+ return find(path)
+end
+assert(apply());assert(selector.MaxIndex==9);controller.restore()
+StaticFindObject=function(path)
+ if path:find('E_EnumAvatarCharacter',1,true) then return nil end
+ return find(path)
+end
+local all=FindAllOf
+FindAllOf=function(class) if class=='Enum' then return {enum} end;return all(class) end
+controller=open();assert(apply());assert(selector.MaxIndex==9);controller.restore()
+StaticFindObject=find;FindAllOf=all;enum.GetFullName=old_name
+''')
+checks.append('AngelScript enum package and exact-name discovery both supply the validated full catalogue when the native package path is absent')
 result={'passed':True,'checks':checks,'actual_lua':True,'umg_and_delegates_simulated':True,'game_controlled':False,'real_game_tattoo_verified':False}
 (ROOT/'tattoo-verification.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
 print(json.dumps(result,indent=2))

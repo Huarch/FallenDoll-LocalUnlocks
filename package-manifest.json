@@ -1,12 +1,12 @@
 {
-  "version": "0.8.12",
+  "version": "0.8.13",
   "edition": "Playtest",
-  "scope": "complete ten-style local tattoo selector with original appearance application and local persistence; real affinity and native isolation unchanged",
+  "scope": "complete ten-style local tattoo selector with verified native FString role comparison fallback; real affinity and native isolation unchanged",
   "exe_sha256": "290760a7b8c57d4a841fb3484f3159aec8f3164cb9a797e185c60f851b51f57d",
   "pak02_sha256": "1bd834d1bd5992e8c65436b21687527a53c3ad2e58aa7651e877a876738978ea",
   "runtime_verified": false,
   "payload": {
-    "Scripts\\main.lua": "db307c9c99b0ee03035127effa61e0fcd7ec662531777813661ea268d6c94846",
+    "Scripts\\main.lua": "0f43842096d5cfdf32b9ff9d6d5bdb0dc04db907cf0e4976d8a812498a7a1e6f",
     "Scripts\\notifications.lua": "8fd182113b1a9b1f5ea532b6ef8492562a202d6495a64b4968fba318d4cfdcae",
     "Scripts\\json.lua": "0eaccda57fabc0330736de25f45cf589821a42b5e0fe02e4e3125f7dc0bf2b7e",
     "Scripts\\wardrobe.lua": "64d7a1c704453ddff2045a442989f1937c8007deedd7dddf56bcb5f4088464e5",
@@ -21,12 +21,12 @@
     "Scripts\\poses.lua": "87f4286da448825e1ba1432d8cf7e974de23acef63c03c3091cf509ddab3d16d",
     "Scripts\\fd_pose_unlock_v04.dll": "5358883fcbc5dd96676bec737190872e1dc441f7592264f3d0569bad6a49072e",
     "Scripts\\appearance.lua": "a47c858034dce8171393f1f721e585e2f6f4b93cc682167aeede57732a95bf74",
-    "Scripts\\customization.lua": "d0ce4a93401cac210a0617fecbd7addbf79ebc7238895a828b2e3d6f4c3b3548",
+    "Scripts\\customization.lua": "73d909ca3c5a43b1dac0ef5238bf9efda3c51e39ddd7fac2013c1f6698f94665",
     "Scripts\\fd_appearance_local_v02.dll": "3d42039746ecd864c11ac9209a3f0b52d70c3901e4e95ae4f6d9d2a19e12b510",
     "LICENSE-MinHook.txt": "d5c2224982b0b95a16b098a561335fa93f3eaf4d0aa964b7843edb986df78dc8",
     "LICENSE-json.txt": "169e3f64a567169385d73eb6cfb0e0e54bbcebe5fa764e8ae02aa55d8a92f4ca",
     "Scripts\\presets.lua": "9cc2648d0f4380a1454b989b2311379d0641bc1b0345212c3996b3ef794fe020",
-    "Scripts\\tattoos.lua": "96a0929d4bf8adeea0018f3d6fb0983f79ca94aa9d71a6afd5737eb381a8e94d"
+    "Scripts\\tattoos.lua": "c3459c0f9cc7e6d6fff6b0e5cb50b976f42d9a3425ea42328ea0757edda19c93"
   },
   "previous_dll_sha256": "d88d8e8850e52280409ab1efba071c0ca622592201cfc387798720701d484e18",
   "native_unlock_version": "0.4.0-startup-recovery-candidate",

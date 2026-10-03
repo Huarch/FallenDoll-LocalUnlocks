@@ -57,10 +57,10 @@ assert(ui.Button_PubicHairVisible.visibility==0 and not ui.WG_Selecter_PubicHair
 checks.append('room FemaleData also accepts FString; local UI reapplied after game refresh; isolation loss restores controls')
 lua.execute('''
 controller.tick(false);logs={};conversion_fails=true;controller.tick(true)
-assert(ui.Button_PubicHairVisible.visibility==3 and ui.WG_Selecter_PubicHair.IsLock and #logs==1)
-for i=1,20 do controller.tick(true) end;assert(#logs==1)
-conversion_fails=false;role='UnknownRole';controller.tick(true);assert(ui.Button_PubicHairVisible.visibility==3 and #logs==2)
+assert(ui.Button_PubicHairVisible.visibility==3 and ui.WG_Selecter_PubicHair.IsLock and #logs==2)
 for i=1,20 do controller.tick(true) end;assert(#logs==2)
+conversion_fails=false;role='UnknownRole';controller.tick(true);assert(ui.Button_PubicHairVisible.visibility==3 and #logs==3)
+for i=1,20 do controller.tick(true) end;assert(#logs==3)
 role='';controller.tick(true);assert(ui.Button_PubicHairVisible.visibility==3)
 ''')
 checks.append('failed, empty or unknown name conversion never unlocks a guessed role; waiting messages deduplicated')
