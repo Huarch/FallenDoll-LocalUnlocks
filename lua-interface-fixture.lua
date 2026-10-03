@@ -44,6 +44,10 @@
     ui.Btn_Reset=obj('U_Button','/Engine/Transient.LoadButton',77)
     ui.Btn_Reset.enabled=false
     ui.Btn_Reset.SetIsEnabled=function(self,enabled) self.enabled=enabled end
+    ui.Btn_Reset.GetIsEnabled=function(self) return self.enabled==true end
+    ui.Btn_Save.enabled=false
+    ui.Btn_Save.SetIsEnabled=function(self,enabled) self.enabled=enabled end
+    ui.Btn_Save.GetIsEnabled=function(self) return self.enabled==true end
     hooks={};hook_id=0
     RegisterHook=function(path,pre,post)
         assert(not path:find('/Script/Angelscript.',1,true),'AS Func=0 hook rejected as in actual game')
@@ -137,7 +141,10 @@
             if name=='K2_TimerExists' then
                 assert(o:GetAddress()==994 and args[2]=='ForceLayoutPrepass' and #args==2)
                 args[1].engine_weak_serial=true;primed=(primed or 0)+1;return false
-            elseif name=='BanSaveBtn' then ui.bCannotSave=args[1]
+            elseif name=='BanSaveBtn' then ui.bCannotSave=args[1];ui.Btn_Save.enabled=not args[1]
+            elseif name=='Setup' and path:find('U_UI_CostumeButtonPlan',1,true) then
+                assert(args[2]==o.Data,'slot must retain its existing UI data')
+                o.IsLocked=args[1];o.title=args[1] and 'LOCKED' or ('PRESET'..(o.ClientIndex+1))
             elseif name=='EventBind_Button_ShowCloth_OnClicked' then ui.IsShowUnownedCloth=not ui.IsShowUnownedCloth
             elseif name=='OnRolePresetEquipped' then
                 preset_tips=preset_tips or {}

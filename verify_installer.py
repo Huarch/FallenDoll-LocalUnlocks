@@ -74,7 +74,7 @@ assert not (fresh / 'FDClothingGuard-backups').exists()
 checks.append('fresh dry run validates actual game/runtime hashes without creating files')
 run(fresh)
 verify_files(fresh)
-checks.append('fresh real installer lays out all seven UE4SS and nineteen Mod payload files and enables the Mod')
+checks.append('fresh real installer lays out all seven UE4SS and all manifest-listed Mod payload files and enables the Mod')
 
 bin_dir = fresh / 'Paralogue/Binaries/Win64'
 guard = bin_dir / 'ue4ss/Mods/fd_clothing_guard'

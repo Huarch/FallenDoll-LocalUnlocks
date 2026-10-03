@@ -1,15 +1,15 @@
 {
-  "version": "0.8.8",
+  "version": "0.8.11",
   "edition": "Playtest",
-  "scope": "cache background probes and object/role queries; publish outfits on change; update UI attributes only when different; native isolation/progression/saves unchanged",
+  "scope": "local wardrobe preset slots 0/1/2 with title repair and success-only manual save/load toasts; native isolation unchanged",
   "exe_sha256": "290760a7b8c57d4a841fb3484f3159aec8f3164cb9a797e185c60f851b51f57d",
   "pak02_sha256": "1bd834d1bd5992e8c65436b21687527a53c3ad2e58aa7651e877a876738978ea",
   "runtime_verified": false,
   "payload": {
-    "Scripts\\main.lua": "82bf9d28e75ccf0f0bae68372665e9672f04c6d4a2b37dd2bba66b3fd9b5ae47",
-    "Scripts\\notifications.lua": "59aa0f237a342385f155a2bd06a7fa94b774343f7ecedd48c0f7a0a6211d0d4d",
+    "Scripts\\main.lua": "f4558b9d1fb55d8e92bd4c10ecd713145f3e159c881b8e2330c16448c8e2ccf2",
+    "Scripts\\notifications.lua": "8fd182113b1a9b1f5ea532b6ef8492562a202d6495a64b4968fba318d4cfdcae",
     "Scripts\\json.lua": "0eaccda57fabc0330736de25f45cf589821a42b5e0fe02e4e3125f7dc0bf2b7e",
-    "Scripts\\wardrobe.lua": "f78757669dc4dab445a906833082cd9361f7abf31c2f0e5e52c2d68cd9488fc4",
+    "Scripts\\wardrobe.lua": "64d7a1c704453ddff2045a442989f1937c8007deedd7dddf56bcb5f4088464e5",
     "Scripts\\events.lua": "fe9cad68c6a0e33f0cab31f3222127ea502bc32175955b1e12aecbd74f16c554",
     "Scripts\\owned.lua": "615d055abe8746a41a6ed752003fa46fd5e9918016553b2ee359b17cb8f5d774",
     "Scripts\\controller.lua": "fb6fd72507fc7cdf71f06bb3be2e208d3cd89941414e3b3eaa081b543b84fc83",
@@ -24,7 +24,8 @@
     "Scripts\\customization.lua": "16c0343b1b8702cf72d6b36f3e4717244b8fe904ac9ba38f10c6ce51ab2f0909",
     "Scripts\\fd_appearance_local_v02.dll": "3d42039746ecd864c11ac9209a3f0b52d70c3901e4e95ae4f6d9d2a19e12b510",
     "LICENSE-MinHook.txt": "d5c2224982b0b95a16b098a561335fa93f3eaf4d0aa964b7843edb986df78dc8",
-    "LICENSE-json.txt": "169e3f64a567169385d73eb6cfb0e0e54bbcebe5fa764e8ae02aa55d8a92f4ca"
+    "LICENSE-json.txt": "169e3f64a567169385d73eb6cfb0e0e54bbcebe5fa764e8ae02aa55d8a92f4ca",
+    "Scripts\\presets.lua": "9cc2648d0f4380a1454b989b2311379d0641bc1b0345212c3996b3ef794fe020"
   },
   "previous_dll_sha256": "d88d8e8850e52280409ab1efba071c0ca622592201cfc387798720701d484e18",
   "native_unlock_version": "0.4.0-startup-recovery-candidate",
@@ -33,7 +34,7 @@
   "native_appearance_version": "0.2.0-startup-recovery-candidate",
   "notification_policy": {
     "automatic_restore": "silent",
-    "manual_preset": "success only; same role/slot duplicates suppressed for 2 seconds",
+    "manual_preset": "save and load success only; duplicates suppressed per action/role/slot for 2 seconds; save toast follows local disk commit",
     "startup": "once per game session; waits for all helper readiness and usable UI context",
     "account_state": "unchanged"
   }

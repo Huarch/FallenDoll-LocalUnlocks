@@ -11,6 +11,7 @@ local overlay=dofile(directory..'overlay.lua').open(storage,json,publish,log,dir
 local function publish_local() overlay.invalidate();overlay.refresh();assert(guarded(),'read overlay/guard unavailable') end
 storage.on_change(publish_local)
 local local_owned=dofile(directory..'owned.lua').open(log,arrays)
+local local_presets=dofile(directory..'presets.lua').open(log,arrays)
 local reported_components={}
 local function equivalent(a,b)
     if type(a)~=type(b) then return false end
@@ -374,12 +375,24 @@ local function ui_action(action,ui,button)
             if current and storage.put(value.key,current,value.slot) then
                 controller.capture(addr,value,current)
                 log('ORIGINAL UI -> LOCAL PRESET SAVED role='..value.key..' slot='..value.slot)
+                notifications.context(manager)
+                notifications.preset_saved(value.key..'|'..value.slot)
                 update_local_buttons(manager,value,addr)
             end
         else
             local saved=storage.get(value.key,value.slot)
+            if not saved then
+                local okay,result=pcall(original_preset,manager,value)
+                if not okay then
+                    -- An empty slot is not a failed model restore. Keep the
+                    -- current outfit and active controller so Save still works.
+                    log('LOCAL PRESET not available role='..value.key..' slot='..value.slot..'; current outfit kept: '..tostring(result))
+                    update_local_buttons(manager,value,addr)
+                    return
+                end
+                saved=result
+            end
             local okay,result=pcall(function()
-                saved=saved or original_preset(manager,value)
                 return load_local(manager,saved)
             end)
             if not okay then
@@ -407,17 +420,7 @@ end)
 update_local_buttons=function(manager,value,addr)
     if not ui_ready[addr] or not value.open or not controller.can_save(addr,value.token) or not storage.writable() then return end
     local ui=read(manager,'UICostume')
-    -- Local presets override the original preview save prohibition. Account
-    -- inventory, slot purchase and the account proxy are unchanged.
-    local blocked=read(ui,'bCannotSave')
-    if blocked==true then
-        local operation=StaticFindObject('/Script/Angelscript.U_UICostume:BanSaveBtn')
-        if operation and operation:IsValid() then operation(ui,false) end
-    end
-    if storage.get(value.key,value.slot) then
-        local button=read(ui,'Btn_Reset')
-        if button and button:IsValid() then button:SetIsEnabled(true) end
-    end
+    local_presets.apply(ui,value.slot,storage.get(value.key,value.slot)~=nil)
 end
 -- Room actors are rebuilt from a different pipeline than wardrobe previews.
 -- Scope to this local CustomManager's initialized avatar; never select other

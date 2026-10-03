@@ -63,6 +63,14 @@ function M.open(log)
         last_problem=nil
         return true
     end
+    local function preset_notice(action,key,message)
+        local now=os.time()
+        local identity=action..'|'..key
+        -- Save and load have separate duplicate windows for the same slot.
+        if recent[identity] and now-recent[identity]<2 then return end
+        if show(message,4) then recent[identity]=now end
+        for k,t in pairs(recent) do if now-t>4 then recent[k]=nil end end
+    end
     return {
         context=function(manager)
             if not valid(manager) then return end
@@ -79,12 +87,10 @@ function M.open(log)
             return table.unpack(result,2,result.n)
         end,
         preset_loaded=function(key)
-            local now=os.time()
-            -- Suppress duplicate callbacks for the same preset, without
-            -- suppressing any actual outfit application or validation.
-            if recent[key] and now-recent[key]<2 then return end
-            if show('服装预设已读取（本地）',4) then recent[key]=now end
-            for k,t in pairs(recent) do if now-t>4 then recent[k]=nil end end
+            preset_notice('load',key,'服装预设已读取（本地）')
+        end,
+        preset_saved=function(key)
+            preset_notice('save',key,'服装预设已保存（本地）')
         end,
         tick=function(ready)
             local now=os.time()

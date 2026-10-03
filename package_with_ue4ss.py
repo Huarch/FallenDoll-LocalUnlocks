@@ -5,9 +5,9 @@ import json
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
-base = ROOT / 'dist/FDLocalUnlocks-Playtest-v0.8.8.zip'
-output = ROOT / 'dist/FDLocalUnlocks-Playtest-v0.8.8-with-UE4SS.zip'
 mod = json.loads((ROOT / 'package-manifest.json').read_text(encoding='utf-8'))
+base = ROOT / 'dist' / ('FDLocalUnlocks-Playtest-v' + mod['version'] + '.zip')
+output = ROOT / 'dist' / ('FDLocalUnlocks-Playtest-v' + mod['version'] + '-with-UE4SS.zip')
 runtime = json.loads((ROOT / 'ue4ss-runtime-manifest.json').read_text(encoding='utf-8'))
 assert runtime['patched_dll_sha256'] == 'fe439e413adeb048b38243a0e3ea878459b7f879237e20b56845ea121f5316e5'
 assert len(runtime['payload']) == 7

@@ -1,4 +1,4 @@
-# FallenDoll Local Unlocks · v0.8.8
+# FallenDoll Local Unlocks · v0.8.11
 
 Fallen Doll **Playtest** 本地解锁 Mod，默认开启，无快捷键。完整包已包含兼容 UE4SS，仅支持安装脚本校验通过的游戏版本。
 
@@ -11,7 +11,7 @@ Fallen Doll **Playtest** 本地解锁 Mod，默认开启，无快捷键。完整
 
 ## 安装与更新
 
-1. 从 [Releases](https://github.com/Huarch/FallenDoll-LocalUnlocks/releases/latest) 下载并解压 `FDLocalUnlocks-Playtest-v0.8.8-with-UE4SS.zip`。
+1. 解压完整安装包 `FDLocalUnlocks-Playtest-v0.8.11-with-UE4SS.zip`。
 2. 在解压目录打开 PowerShell，运行：
 
    ```powershell
@@ -36,6 +36,24 @@ Fallen Doll **Playtest** 本地解锁 Mod，默认开启，无快捷键。完整
 未购操作角色的选择只保留在当前游戏进程；服务端是否接受未购内容的成长由服务器决定。
 
 卸载时先退出游戏，再运行 `Uninstall-ClothingGuard.ps1`。下次启动恢复原账户外观，本地存档保留在卸载备份中。UE4SS 会保留，供其他 Mod 使用。
+
+## v0.8.11 更新
+
+手动保存预设成功后提示“服装预设已保存（本地）”，只在本地文件写入完成后显示。自动保存不提示；同一操作、角色、槽位在两秒内的重复回调只提示一次。
+
+通过离线通知与预设检查；新版提示需手动重启后确认。
+
+## v0.8.10 更新
+
+修正三个方案按钮仍显示“锁定”的文字，界面刷新后会恢复为对应预设编号。已验证正常的本地保存、读取逻辑沿用上一版。
+
+通过 12 组离线槽位检查；新版按钮显示需手动重启后确认。
+
+## v0.8.9 更新
+
+三个服装方案槽在本地开放，保存和读取按原槽位分别处理；读取空槽不再阻断后续保存。原界面等待服务器回调关闭的按钮会恢复可用。方案继续只保存到本地文件，账户原方案与成长同步保持原样。
+
+保存和读取已由用户在游戏中确认正常；按钮锁定文字在 v0.8.10 修正。
 
 ## v0.8.8 更新
 

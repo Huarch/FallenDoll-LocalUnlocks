@@ -5,55 +5,55 @@
     "map lifecycle immediately refreshes role/object caches and performs a fresh clothing guard handshake",
     "object queries cache live results, refresh invalid objects and clock rollback, retry errors without caching, and recover empty lists in one second",
     "50 nominal seconds: steady probes 220 -> 60, role copies 100 -> 10, object queries more than halved, unchanged UI setters 5300 -> 0",
-    "native DLLs, local file save mechanics, progression handlers, typed UI callbacks and notifications unchanged byte for byte"
+    "native DLLs, local file save mechanics, progression handlers and typed UI callbacks unchanged byte for byte; notification behavior checked separately"
   ],
   "sample_ticks": 100,
   "nominal_seconds": 50,
   "samples": {
     "v087_hidden_settings": {
-      "opacity": 0,
       "overlay_writes": 110,
+      "opacity": 0,
       "visibility": 0,
-      "guard": 110,
-      "appearance": 100,
-      "find": 700,
       "roles": 100,
-      "pose": 10
+      "guard": 110,
+      "pose": 10,
+      "find": 700,
+      "appearance": 100
     },
     "v087_visible_settings": {
-      "opacity": 1600,
       "overlay_writes": 110,
+      "opacity": 1600,
       "visibility": 3700,
-      "guard": 110,
-      "appearance": 100,
-      "find": 700,
       "roles": 100,
-      "pose": 10
+      "guard": 110,
+      "pose": 10,
+      "find": 700,
+      "appearance": 100
     },
     "v088_hidden_settings": {
-      "opacity": 0,
-      "overlay_writes": 25,
       "visibility": 0,
-      "guard": 25,
       "appearance": 25,
+      "guard": 25,
       "find": 210,
+      "pose": 10,
+      "overlay_writes": 25,
       "roles": 10,
-      "pose": 10
+      "opacity": 0
     },
     "v088_visible_settings": {
-      "opacity": 0,
-      "overlay_writes": 25,
       "visibility": 0,
-      "guard": 25,
       "appearance": 25,
+      "guard": 25,
       "find": 210,
+      "pose": 10,
+      "overlay_writes": 25,
       "roles": 10,
-      "pose": 10
+      "opacity": 0
     }
   },
   "game_controlled": false,
   "native_handshakes_simulated": true,
   "fps_or_frame_time_measured": false,
   "baseline": "v0.8.7",
-  "candidate": "v0.8.8"
+  "candidate": "v0.8.11"
 }

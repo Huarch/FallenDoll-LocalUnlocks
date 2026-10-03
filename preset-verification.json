@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "checks": [
+    "v0.8.8 reproduces locked original slots and empty Load preventing subsequent Save",
+    "only original UI indices 0/1/2 unlock via local widget fields and native labels; unreflected Setup/BanSave are unavailable",
+    "missing original/local preset keeps the active outfit/controller; first Save then succeeds",
+    "all three real slots independently save owned, empty and unowned local outfits",
+    "post-Broadcast native button disabling is repaired even with bCannotSave already false",
+    "manual save notifies only after disk commit for each slot; automatic saves and failed writes stay silent",
+    "load applies each exact original UI slot and persists current without overwriting other presets",
+    "late original SetupSlots and disabled native button state recover without relying on purchase callbacks",
+    "ordinary visible text, hidden rich text and wrapper FString all recover with an already-cleared lock flag; original localized title format retained",
+    "steady observation makes no repeated UI writes; account inventory and slot DTOs remain unchanged",
+    "fresh Lua session loads the same three disk presets without cloud slot records",
+    "another character starts with empty local slots without loading or altering previous role presets",
+    "fresh guard failure prevents new slot unlocking, button re-enabling and local save changes"
+  ],
+  "game_controlled": false,
+  "ue_reflection_simulated": true,
+  "ui_dispatch_order_from_signed_cache": true,
+  "real_game_slots_verified": false
+}

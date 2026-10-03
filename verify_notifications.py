@@ -83,6 +83,21 @@ lua.execute('''
  world=object(12);controller.context(manager);controller.tick(true);assert(widgets[4].removed and creates==4)
 ''')
 checks.append('failed widget load retries only when ready; new session notifies once; travel cleans own widget')
+lua.execute('''
+ controller.preset_saved('role-1|1');controller.preset_saved('role-1|1')
+ assert(creates==5 and widgets[5].text=='服装预设已保存（本地）')
+ controller.preset_loaded('role-1|1');assert(creates==6 and widgets[6].text=='服装预设已读取（本地）')
+ controller.preset_saved('role-1|2');assert(creates==7)
+ now=124;controller.preset_saved('role-1|1');assert(creates==8)
+ now=129;controller.tick(false)
+ for i=5,8 do assert(widgets[i].removed) end
+''')
+checks.append('manual save toast deduplicates per role/slot independently of load; later saves and different slots notify; tips expire')
+lua.execute('''
+ asset_missing=true;controller.preset_saved('role-1|0');assert(creates==8)
+ asset_missing=false;controller.preset_saved('role-1|0');assert(creates==9)
+''')
+checks.append('unavailable save toast does not suppress a later successful notification')
 # Actual script syntax, including readiness integration.
 for path in (ROOT/'fd_clothing_guard/Scripts').glob('*.lua'):
     lua.execute('assert(load(...))',path.read_text(encoding='utf-8'))

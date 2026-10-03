@@ -137,12 +137,12 @@ assert samples['v088_visible_settings']['visibility'] == samples['v088_visible_s
 assert samples['v087_visible_settings']['visibility'] == 3700 and samples['v087_visible_settings']['opacity'] == 1600
 checks.append('50 nominal seconds: steady probes 220 -> 60, role copies 100 -> 10, object queries more than halved, unchanged UI setters 5300 -> 0')
 
-unchanged = ('controller.lua', 'storage.lua', 'owned.lua', 'events.lua', 'notifications.lua', 'poses.lua', 'fd_clothing_guard_v05.dll', 'fd_pose_unlock_v04.dll', 'fd_appearance_local_v02.dll')
+unchanged = ('controller.lua', 'storage.lua', 'owned.lua', 'events.lua', 'poses.lua', 'fd_clothing_guard_v05.dll', 'fd_pose_unlock_v04.dll', 'fd_appearance_local_v02.dll')
 for filename in unchanged:
     assert (ROOT / 'fd_clothing_guard/Scripts' / filename).read_bytes() == (PREVIOUS / 'fd_clothing_guard/Scripts' / filename).read_bytes(), filename
-checks.append('native DLLs, local file save mechanics, progression handlers, typed UI callbacks and notifications unchanged byte for byte')
+checks.append('native DLLs, local file save mechanics, progression handlers and typed UI callbacks unchanged byte for byte; notification behavior checked separately')
 result = {'passed': True, 'checks': checks, 'sample_ticks': 100, 'nominal_seconds': 50, 'samples': samples,
           'game_controlled': False, 'native_handshakes_simulated': True, 'fps_or_frame_time_measured': False,
-          'baseline': 'v0.8.7', 'candidate': 'v0.8.8'}
+          'baseline': 'v0.8.7', 'candidate': 'v'+json.loads((ROOT/'package-manifest.json').read_text(encoding='utf-8'))['version']}
 (ROOT / 'performance-verification.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
 print(json.dumps(result, indent=2))

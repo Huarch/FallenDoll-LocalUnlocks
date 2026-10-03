@@ -4,6 +4,7 @@ import hashlib,json,struct,zipfile
 ROOT=Path(__file__).resolve().parent
 PAYLOAD=('Scripts/main.lua','Scripts/notifications.lua','Scripts/json.lua','Scripts/wardrobe.lua','Scripts/events.lua','Scripts/owned.lua','Scripts/controller.lua','Scripts/storage.lua','Scripts/overlay.lua','Scripts/arrays.lua','Scripts/object_cache.lua','Scripts/fd_clothing_guard_v05.dll','Scripts/poses.lua','Scripts/fd_pose_unlock_v04.dll','Scripts/appearance.lua','Scripts/customization.lua','Scripts/fd_appearance_local_v02.dll','LICENSE-MinHook.txt','LICENSE-json.txt')
 manifest=json.loads((ROOT/'package-manifest.json').read_text(encoding='utf-8'))
+PAYLOAD+=('Scripts/presets.lua',)
 manifest['payload']={name.replace('/','\\'):hashlib.sha256((ROOT/'fd_clothing_guard'/name).read_bytes()).hexdigest() for name in PAYLOAD}
 assert manifest['payload']['Scripts\\fd_clothing_guard_v05.dll']==json.loads((ROOT/'guard-build-manifest.json').read_text(encoding='utf-8'))['dll_sha256']
 assert manifest['payload']['Scripts\\fd_pose_unlock_v04.dll']==json.loads((ROOT/'build-manifest.json').read_text(encoding='utf-8'))['dll_sha256']
@@ -35,10 +36,12 @@ files=['README.md','REPOSITORY.md','requirements-dev.txt','docs/TECHNICAL_NOTES.
 files+=['verify_performance.py','performance-verification.json']
 files+=['verify_customization_names.py','customization-name-verification.json','regression/customization-v086.lua']
 files+=['verify_notifications.py','notification-verification.json','verify_unlock_startup.py','unlock-startup-verification.json']
+files+=['verify_presets.py','preset-verification.json','regression/wardrobe-v088.lua']
 files+=['fd_clothing_guard/'+name for name in PAYLOAD]
 files+=[p.relative_to(ROOT).as_posix() for p in sorted((ROOT/'native').iterdir()) if p.suffix in ('.c','.h')]
 files+=[p.relative_to(ROOT).as_posix() for p in sorted((ROOT/'vendor/minhook').rglob('*')) if p.is_file()]
-archive=ROOT/'FDLocalUnlocks-Playtest-v0.8.8.zip'
+archive=ROOT/'dist'/('FDLocalUnlocks-Playtest-v'+manifest['version']+'.zip')
+archive.parent.mkdir(exist_ok=True)
 with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
     for name in files:z.write(ROOT/name,name)
 with zipfile.ZipFile(archive) as z:
