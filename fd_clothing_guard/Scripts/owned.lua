@@ -12,18 +12,11 @@ function M.open(log,arrays)
         arrays.each(value,callback)
     end
     local function valid(o) return o and o:IsValid() end
-    local function belongs(o,ui)
-        for _=1,24 do
-            if not valid(o) then return false end
-            if o:GetAddress()==ui:GetAddress() then return true end
-            o=o:GetOuter()
-        end
-        return false
-    end
-    return {apply=function(manager,ui)
-        local available,rows={},{}
+    return {apply=function(manager,ui,observed_catalog)
+        local available,rows=observed_catalog or {},{}
         array(manager,'ClothingList',function(group)
             array(group,'Clothing',function(row)
+                if observed_catalog then rows[#rows+1]=row;return end
                 local present=false
                 array(row,'Inclusion',function(part)
                     local id=read(part,'GoodID')
@@ -55,17 +48,8 @@ function M.open(log,arrays)
             array(ui,'ItemPool',function(widget)
                 local data=read(widget,'Data');if data then mark(data,false) end
             end)
-            for _,class in ipairs({'UICostumeItem_2_C','U_UICostumeItem_2'}) do
-                local okay,items=pcall(FindAllOf,class)
-                if okay and items then
-                    for _,widget in pairs(items) do
-                        if valid(widget) and belongs(widget,ui) then
-                            local data=read(widget,'Data')
-                            if data then mark(data,false) end
-                        end
-                    end
-                end
-            end
+            -- The exact page's item pool and data lists above also include
+            -- recycled items. Do not rediscover every clothing widget globally.
             if manager_changes+ui_changes>0 then
                 local f=StaticFindObject('/Script/Angelscript.U_UICostume:OnShopRefresh')
                 if f and f:IsValid() then f(ui)

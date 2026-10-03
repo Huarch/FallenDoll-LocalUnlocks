@@ -434,8 +434,8 @@ static void pose_status(void) {
     if(n<=0 || n>=(int)sizeof(data) || !path_for(L"pose-response.json",file) || !path_for(L"pose-response.json.tmp",temporary))return;
     HANDLE out=CreateFileW(temporary,GENERIC_WRITE,0,NULL,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL);if(out==INVALID_HANDLE_VALUE)return;
     BOOL okay=WriteFile(out,data,(DWORD)n,&written,NULL) && written==(DWORD)n;
-    if(okay)okay=FlushFileBuffers(out);CloseHandle(out);
-    if(okay)MoveFileExW(temporary,file,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH);
+    CloseHandle(out); /* Transient status; keep local-save durability separate. */
+    if(okay)MoveFileExW(temporary,file,MOVEFILE_REPLACE_EXISTING);
 }
 __declspec(dllexport) int luaopen_fd_pose_unlock(void *lua) {
     (void)lua;AcquireSRWLockExclusive(&g_state_lock);initialize_pose();pose_status();ReleaseSRWLockExclusive(&g_state_lock);return 0;

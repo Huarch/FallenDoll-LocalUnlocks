@@ -1,6 +1,6 @@
 -- Native local result copies. No purchases, research, grants, or account writes.
 local M={}
-function M.open(directory,json,log)
+function M.open(directory,json,log,settings_discovery)
     local identity,serial,last
     local function request(native)
         serial=(serial or 0)+1
@@ -60,9 +60,9 @@ function M.open(directory,json,log)
         ready=current~=nil and current.ready==true
         return ready
     end
-    local ui=dofile(directory..'customization.lua').open(log,directory,verify)
+    local ui=dofile(directory..'customization.lua').open(log,directory,verify,settings_discovery)
     local polls=0
-    return {ready=function() return ready end,tick=function(force)
+    return {ready=function() return ready end,invalidate=ui.invalidate,tick=function(force)
         polls=polls+1
         if force or not ready or polls>=4 then
             verify();polls=0

@@ -1,8 +1,19 @@
 -- Apply the original customization widget states locally. No favor queries or writes.
 local M={}
-function M.open(log,directory,verify)
+function M.open(log,directory,verify,settings_discovery)
     directory=directory or assert(debug.getinfo(1,'S').source:gsub('^@',''):match('^(.*[/\\])'))
-    local objects=dofile(directory..'object_cache.lua').open(2)
+    local objects=settings_discovery or dofile(directory..'object_cache.lua').open(2)
+    -- Menus are discovered after native viewport attachment, not periodically
+    -- while an unchanged settings widget remains alive. Older runtimes retain
+    -- the bounded two-second fallback if neither native signal is available.
+    local viewport_signals=0
+    if not settings_discovery and type(RegisterHook)=='function' then
+        for _,path in ipairs({'/Script/UMG.UserWidget:AddToViewport','/Script/UMG.UserWidget:AddToPlayerScreen'}) do
+            local okay,pre,post=pcall(RegisterHook,path,function() end,function() objects.invalidate() end)
+            if okay and pre and post then viewport_signals=viewport_signals+1 end
+        end
+    end
+    if viewport_signals>0 then objects=dofile(directory..'object_cache.lua').open(false,1) end
     local originals,reported,reasons={},{},{}
     local waiting_for_widget=false
     local names={alet=true,erika=true,anya=true,celia=true,elizabeth=true,juzi=true,talon=true,galatea=true,yanshi=true,ada=true}
@@ -10,6 +21,23 @@ function M.open(log,directory,verify)
     local string_library,string_compare,last_role,last_string_problem
     local function read(o,key) local ok,v=pcall(function() return o[key] end);if ok then return v end end
     local function valid(o) return o and o:IsValid() end
+    local function visibility(o)
+        local value=read(o,'Visibility')
+        if type(value)=='number' and value==math.floor(value) and value>=0 and value<=4 then return value end
+        return o:GetVisibility()
+    end
+    local function render_opacity(o)
+        local value=read(o,'RenderOpacity')
+        if type(value)=='number' and value==value and value>=0 and value<=1 then return value end
+        return o:GetRenderOpacity()
+    end
+    local function is_visible(o)
+        local value=read(o,'Visibility')
+        if type(value)=='number' and value==math.floor(value) and value>=0 and value<=4 then
+            return value==0 or value==3 or value==4
+        end
+        return o:IsVisible()
+    end
     local function compare_role(value)
         if type(value)~='userdata' then return end
         if not valid(string_library) or not valid(string_compare) then
@@ -51,7 +79,7 @@ function M.open(log,directory,verify)
             if last_string_problem~=problem then last_string_problem=problem;log('CUSTOMIZATION role conversion unavailable: '..problem) end
         end
     end
-    local tattoos=dofile(directory..'tattoos.lua').open(log,verify,role_name)
+    local tattoos=dofile(directory..'tattoos.lua').open(log,verify,role_name,is_visible)
     local function waiting(ui,reason)
         local address=ui:GetAddress()
         if reasons[address]~=reason then
@@ -61,29 +89,29 @@ function M.open(log,directory,verify)
     end
     local function remember(o)
         local address=o:GetAddress()
-        if not originals[address] then originals[address]={object=o,visibility=o:GetVisibility(),opacity=o:GetRenderOpacity(),lock=read(o,'IsLock'),level=read(o,'UnlockLevel')} end
+        if not originals[address] then originals[address]={object=o,visibility=visibility(o),opacity=render_opacity(o),lock=read(o,'IsLock'),level=read(o,'UnlockLevel')} end
     end
     local function visible(ui,key,on)
         local o=read(ui,key);if not valid(o) then return end
         remember(o);local target=on and 0 or 3
-        if o:GetVisibility()~=target then o:SetVisibility(target) end
+        if visibility(o)~=target then o:SetVisibility(target) end
     end
     local function opacity(ui,key,on)
         local o=read(ui,key);if not valid(o) then return end
         remember(o);local target=on and 1 or 0.35
-        if math.abs(o:GetRenderOpacity()-target)>0.00001 then o:SetRenderOpacity(target) end
+        if math.abs(render_opacity(o)-target)>0.00001 then o:SetRenderOpacity(target) end
     end
     local function option(ui,key)
         local o=read(ui,key);if not valid(o) or type(read(o,'IsLock'))~='boolean' then return end
         remember(o);if o.IsLock~=false then o.IsLock=false end
         if type(read(o,'UnlockLevel'))=='number' and o.UnlockLevel~=0 then o.UnlockLevel=0 end
         local content=read(o,'CanvasPanel_1') or read(o,'Overlay_2')
-        if valid(content) then remember(content);if content:GetVisibility()~=0 then content:SetVisibility(0) end end
-        local tips=read(o,'Button_Tips');if valid(tips) then remember(tips);if tips:GetVisibility()~=3 then tips:SetVisibility(3) end end
-        if math.abs(o:GetRenderOpacity()-1)>0.00001 then o:SetRenderOpacity(1) end
+        if valid(content) then remember(content);if visibility(content)~=0 then content:SetVisibility(0) end end
+        local tips=read(o,'Button_Tips');if valid(tips) then remember(tips);if visibility(tips)~=3 then tips:SetVisibility(3) end end
+        if math.abs(render_opacity(o)-1)>0.00001 then o:SetRenderOpacity(1) end
     end
     local function apply(ui)
-        if not valid(ui) or ui:GetFullName():find('Default__',1,true) or not ui:IsVisible() then return end
+        if not valid(ui) or ui:GetFullName():find('Default__',1,true) or not is_visible(ui) then return end
         local data=read(ui,read(ui,'InHall')==true and 'CustomData' or 'FemaleData')
         local raw=data and read(data,'Name')
         local name=role_name(raw)
@@ -123,10 +151,10 @@ function M.open(log,directory,verify)
         end
         originals={};reported={};reasons={};waiting_for_widget=false
     end
-    return {tick=function(ready)
+    return {invalidate=function() objects.invalidate() end,tick=function(ready)
         if not ready then restore();return end
         local seen={}
-        for _,class in ipairs({'UI_InGame_ColorSetting_C','U_UI_InGame_ColorSetting'}) do
+        for _,class in ipairs({'U_UI_InGame_ColorSetting'}) do
             local found=objects.find(class)
             if found then for _,ui in pairs(found) do
                 if valid(ui) and not seen[ui:GetAddress()] then

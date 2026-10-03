@@ -4,6 +4,15 @@ local function log(message) print(tag..tostring(message)..'\n') end
 local source=debug.getinfo(1,'S').source:gsub('^@','')
 local directory=assert(source:match('^(.*[/\\])'),'guard directory unavailable')
 local json=dofile(directory..'json.lua')
+-- NotifyOnNewObject must be registered on the startup Lua thread, before
+-- start_local runs on the game thread. Empty UI results stay cached until an
+-- actual settings-widget construction or existing map/character invalidation.
+local settings_discovery
+if type(NotifyOnNewObject)=='function' then
+    local cache=dofile(directory..'object_cache.lua').open(false,false)
+    local okay=pcall(NotifyOnNewObject,'/Script/Angelscript.U_UI_InGame_ColorSetting',function() cache.invalidate() end)
+    if okay then settings_discovery=cache end
+end
 local dll=directory..'fd_clothing_guard_v05.dll'
 local last_status, process_identity
 local isolation_ready=false
@@ -105,15 +114,16 @@ local function start_local()
     if attempted_local then return end
     attempted_local=true
     local okay,result=pcall(function()
-        return dofile(directory..'wardrobe.lua').open(directory,json,guarded,log,function(payload) overlay_payload=payload end,notifications)
+        return dofile(directory..'wardrobe.lua').open(directory,json,guarded,log,function(payload) overlay_payload=payload end,notifications,
+            function() if appearance.invalidate then appearance.invalidate() end end)
     end)
     if not okay then log('local wardrobe unavailable; native guard remains active: '..tostring(result));return end
     wardrobe=result
     local unlock_ok,unlock_controller=pcall(function() return dofile(directory..'poses.lua').open(directory,json,log) end)
     if unlock_ok then unlocks=unlock_controller else log('pose/role candidate unavailable: '..tostring(unlock_controller)) end
-    local appearance_ok,appearance_controller=pcall(function() return dofile(directory..'appearance.lua').open(directory,json,log) end)
+    local appearance_ok,appearance_controller=pcall(function() return dofile(directory..'appearance.lua').open(directory,json,log,settings_discovery) end)
     if appearance_ok then appearance=appearance_controller else log('appearance candidate unavailable: '..tostring(appearance_controller)) end
-    log('v0.8.14 loaded; full tattoo selector follows current game language; actual rendering requires in-game confirmation')
+    log('v0.8.16 loaded; settings discovery='..(settings_discovery and 'construction signals' or 'viewport/poll fallback')..'; reflected UI state reads; runtime performance needs confirmation')
 end
 if status.ready~=true then
     log('POSE/ROLE not initialized for this process: waiting for verified clothing isolation; previous pose-response files are stale')

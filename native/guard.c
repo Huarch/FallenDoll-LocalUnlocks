@@ -322,9 +322,9 @@ static void write_status(void) {
     HANDLE output = CreateFileW(temporary, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (output == INVALID_HANDLE_VALUE) return;
     BOOL okay = WriteFile(output, data, (DWORD)length, &written, NULL) && written == (DWORD)length;
-    if (okay) okay = FlushFileBuffers(output);
     CloseHandle(output);
-    if (okay) MoveFileExW(temporary, file, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+    /* Same-process challenge response, not an authoritative local save. */
+    if (okay) MoveFileExW(temporary, file, MOVEFILE_REPLACE_EXISTING);
 }
 
 /* Lua C-function ABI is int(lua_State*). We do not dereference the state and

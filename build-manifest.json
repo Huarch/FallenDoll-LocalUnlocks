@@ -3,8 +3,8 @@
   "native": "0.4.0-startup-recovery-candidate",
   "runtime_verified": false,
   "compiler": "C:\\Users\\zhifu\\scoop\\apps\\mingw-mstorsjo-llvm-ucrt\\current\\bin\\clang.EXE",
-  "dll_sha256": "5358883fcbc5dd96676bec737190872e1dc441f7592264f3d0569bad6a49072e",
-  "clothing_dll_sha256": "5828bc8ef8311c02ee93344ee502ef360ce0a80b94f21c136f197258a5ca8ea3",
+  "dll_sha256": "8e26d0ff9b428af4bcfeca87f6b1235f310becb3078f70a19723ce309a02bfa8",
+  "clothing_dll_sha256": "f4249d5fc4046fc5f78ed58feff99ffaa1646f9b7fe4cd9681ecbce48e70687e",
   "card_catalogue_count": 604,
   "role_catalogue_count": 10
 }

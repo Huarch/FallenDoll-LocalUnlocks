@@ -3,5 +3,5 @@
   "native": "0.2.0-startup-recovery-candidate",
   "runtime_verified": false,
   "compiler": "C:\\Users\\zhifu\\scoop\\apps\\mingw-mstorsjo-llvm-ucrt\\current\\bin\\clang.EXE",
-  "dll_sha256": "3d42039746ecd864c11ac9209a3f0b52d70c3901e4e95ae4f6d9d2a19e12b510"
+  "dll_sha256": "e43701fd6deccbe1d789e27b001f9fade06af38e2e1a79d7657423a60340ce2a"
 }

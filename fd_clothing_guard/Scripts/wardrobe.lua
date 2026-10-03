@@ -1,9 +1,11 @@
 -- Local-only appearance adapter. Loaded by the same Lua state as the native guard.
 local M={}
-function M.open(directory,json,guarded,log,publish,notifications)
+function M.open(directory,json,guarded,log,publish,notifications,on_lifecycle)
 notifications=notifications or dofile(directory..'notifications.lua').open(log)
 local arrays=dofile(directory..'arrays.lua')
-local objects=dofile(directory..'object_cache.lua').open(2)
+-- Actor creation and map signals invalidate this cache. Stable scenes need no
+-- periodic global discovery, including classes with no live instances.
+local objects=dofile(directory..'object_cache.lua').open(false,false)
 local storage=dofile(directory..'storage.lua').open(directory..'../outfits.json',json,log)
 local controller
 local context
@@ -94,8 +96,10 @@ local function suit_component(manager)
         log('component reflection unavailable; preserving clothing/color capture: '..tostring(result))
     end
 end
-local function snapshot(manager)
-    local available,selected=catalog(manager)
+local function snapshot(manager,observed)
+    local available,selected
+    if observed then available,selected=observed.available,observed.selected
+    else available,selected=catalog(manager) end
     if next(available)==nil then return nil end
     local parts={}
     for kind=0,16 do
@@ -216,7 +220,7 @@ local function each(classes,actors,callback)
         end
     end
 end
-local managers={'A_PreviewCharacterManager','A_PreviewCharacterManager_C'}
+local managers={'A_PreviewCharacterManager'}
 context=function(manager)
     local active=read(manager,'IsActived')
     if active==false then return nil,'manager inactive' end
@@ -265,7 +269,7 @@ context=function(manager)
     end
     if not integer(role,0,2147483647) then return nil,'role ID unreadable' end
     role_name=role_name or overlay.name(role)
-    local available=catalog(manager)
+    local available,selected=catalog(manager)
     if not next(available) then return nil,'ClothingList empty or unreflected' end
     local ids={}
     for id,kind in pairs(available) do ids[#ids+1]=tostring(id)..':'..tostring(kind) end
@@ -276,7 +280,7 @@ context=function(manager)
     -- remains stable when the model is recreated and does not need an AS enum.
     local key='role-id:'..tostring(role)
     if type(role_name)=='string' and not storage.get(key) and storage.get('role:'..role_name) then key='role:'..role_name end
-    return {key=key,role_name=role_name,open=open,slot=slot,token=key..'|'..character:GetAddress()
+    return {key=key,role_name=role_name,open=open,slot=slot,catalog={available=available,selected=selected},token=key..'|'..character:GetAddress()
         ..'|'..tostring(component and component:GetAddress() or 0)..'|'..tostring(open)..'|'..table.concat(ids,',')}
 end
 controller=dofile(directory..'controller.lua').open(storage,load_local,log)
@@ -416,6 +420,7 @@ end
 local reload_reason
 local events=dofile(directory..'events.lua').open(log,ui_action,function(reason)
     objects.invalidate();overlay.invalidate(true);reload_reason=reason
+    if on_lifecycle then on_lifecycle() end
 end)
 update_local_buttons=function(manager,value,addr)
     if not ui_ready[addr] or not value.open or not controller.can_save(addr,value.token) or not storage.writable() then return end
@@ -428,7 +433,7 @@ end
 local room_states={}
 local function restore_room()
     local seen={}
-    each({'A_CustomManager','A_CustomManager_C'},true,function(manager,_,addr)
+    each({'A_CustomManager'},true,function(manager,_,addr)
         seen[addr]=true
         local avatar=read(manager,'PlayerAvatar')
         if not avatar or not avatar:IsValid() or read(avatar,'bAvatarHasInitialized')~=true
@@ -502,8 +507,8 @@ local function tick(action)
         elseif value then reasons[addr]=nil end
         if value then count=count+1 end
         local ui=read(manager,'UICostume')
-        if value then notifications.context(manager);local_owned.apply(manager,ui) end
-        controller.observe(addr,value,value and snapshot(manager),manager,action)
+        if value then notifications.context(manager);local_owned.apply(manager,ui,value.catalog.available) end
+        controller.observe(addr,value,value and snapshot(manager,value.catalog),manager,action)
         -- Do not construct/bind UI observers while player data or the wardrobe
         -- is loading. Context must be open and the controller fully settled.
         ui_ready[addr]=value and value.open and controller.can_save(addr,value.token)

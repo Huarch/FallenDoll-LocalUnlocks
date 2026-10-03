@@ -106,7 +106,8 @@ function M.open(log,on_click,on_reload)
             for _=1,32 do
                 if not class or not class:IsValid() then return false end
                 local name=class:GetFullName()
-                if name:find('PreviewCharacterManager',1,true) or name:find('BaseAnimCharacter',1,true) then return true end
+                if name:find('PreviewCharacterManager',1,true) or name:find('CustomManager',1,true)
+                    or name:find('ChangeRoomManager',1,true) or name:find('BaseAnimCharacter',1,true) then return true end
                 class=class:GetSuperStruct()
             end
             return false

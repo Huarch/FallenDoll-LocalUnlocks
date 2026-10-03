@@ -151,7 +151,7 @@ with TemporaryDirectory(prefix='fd-auto-wardrobe-') as folder:
     lua.execute('manager.CharacterUIIsOpened=true;ui.IsShowUnownedCloth=false;ticks(4);assert(ui.IsShowUnownedCloth)')
     checks.append('same wardrobe object rebuilt: unowned visibility is reapplied every time')
     before=save.read_bytes()
-    lua.execute('unowned.GoodID=222;baseline();manager.IsActived=false;manager.CharacterUIIsOpened=false;room_active=true;ticks(4);assert(room_restore_calls==1 and room_com.CurrentSuitID==222)')
+    lua.execute('unowned.GoodID=222;baseline();manager.IsActived=false;manager.CharacterUIIsOpened=false;room_active=true;map_post();ticks(4);assert(room_restore_calls==1 and room_com.CurrentSuitID==222)')
     assert save.read_bytes()==before
     lua.execute('room_com.CurrentSuitID=111;ticks(4);assert(room_restore_calls==2);avatar.GetAddress=function() return 333 end;ticks(4);assert(room_restore_calls==3)')
     assert save.read_bytes()==before

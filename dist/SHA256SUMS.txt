@@ -1,2 +1,2 @@
-e3ce18f3baeac4fb82e16b5505b0828b85c32ec94e5a005be0c4a42a49b0d058  FDLocalUnlocks-Playtest-v0.8.14.zip
-a6432185a20513c84819d34554546e59ef4424964320cdec63f161935be4cdba  FDLocalUnlocks-Playtest-v0.8.14-with-UE4SS.zip
+8d3d3ed44e919f687731d9987fb3d639055fdd6a8c7faebec7a2902e73a15673  FDLocalUnlocks-Playtest-v0.8.16.zip
+4d4d3f6f9daa282d0f23f59fb8bfbb482347520bbe69ee75d32c372148eb50ae  FDLocalUnlocks-Playtest-v0.8.16-with-UE4SS.zip

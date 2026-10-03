@@ -1,0 +1,86 @@
+{
+  "passed": true,
+  "game_controlled": false,
+  "fps_measured": false,
+  "nominal_seconds": 50,
+  "samples": {
+    "baseline_absent": {
+      "guard": 25,
+      "visibility": 0,
+      "find": 60,
+      "roles": 10,
+      "overlay_writes": 25,
+      "opacity": 0,
+      "appearance": 25,
+      "pose": 10,
+      "settings_global_queries": 50,
+      "native_ui_getters": 0
+    },
+    "baseline_hidden": {
+      "guard": 25,
+      "visibility": 0,
+      "find": 10,
+      "roles": 10,
+      "overlay_writes": 25,
+      "opacity": 0,
+      "appearance": 25,
+      "pose": 10,
+      "settings_global_queries": 0,
+      "native_ui_getters": 100
+    },
+    "baseline_visible": {
+      "guard": 25,
+      "visibility": 0,
+      "find": 10,
+      "roles": 10,
+      "overlay_writes": 25,
+      "opacity": 0,
+      "appearance": 25,
+      "pose": 10,
+      "settings_global_queries": 0,
+      "native_ui_getters": 5500
+    },
+    "candidate_absent": {
+      "guard": 25,
+      "visibility": 0,
+      "find": 10,
+      "roles": 10,
+      "overlay_writes": 25,
+      "opacity": 0,
+      "appearance": 25,
+      "pose": 10,
+      "settings_global_queries": 0,
+      "native_ui_getters": 0
+    },
+    "candidate_hidden": {
+      "guard": 25,
+      "visibility": 0,
+      "find": 10,
+      "roles": 10,
+      "overlay_writes": 25,
+      "opacity": 0,
+      "appearance": 25,
+      "pose": 10,
+      "settings_global_queries": 0,
+      "native_ui_getters": 0
+    },
+    "candidate_visible": {
+      "opacity": 0,
+      "guard": 25,
+      "roles": 10,
+      "appearance": 25,
+      "overlay_writes": 25,
+      "visibility": 0,
+      "pose": 10,
+      "find": 10,
+      "settings_global_queries": 0,
+      "native_ui_getters": 0
+    }
+  },
+  "checks": [
+    "Missing settings cache has zero stable global scans; construction notification discovers a late menu on the next tick",
+    "Native Widget Visibility/RenderOpacity properties remove repeated UI getters; toggles and game resets are still corrected next tick",
+    "Stale appearance handshake restores original UI within four ticks; verified recovery reopens controls; dead menu refreshes discovery",
+    "Guard/appearance/pose handshake cadence preserved; local files, progression and native guard binaries are unchanged by this workload test"
+  ]
+}

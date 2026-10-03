@@ -1,7 +1,7 @@
 {
   "version": "0.5.0-startup-recovery-candidate",
   "compiler": "C:\\Users\\zhifu\\scoop\\apps\\mingw-mstorsjo-llvm-ucrt\\current\\bin\\clang.EXE",
-  "dll_sha256": "5828bc8ef8311c02ee93344ee502ef360ce0a80b94f21c136f197258a5ca8ea3",
+  "dll_sha256": "f4249d5fc4046fc5f78ed58feff99ffaa1646f9b7fe4cd9681ecbce48e70687e",
   "exe_sha256": "290760a7b8c57d4a841fb3484f3159aec8f3164cb9a797e185c60f851b51f57d",
   "runtime_verified": false,
   "scope": "four_clothing_writes_blocked_three_native_read_handlers",

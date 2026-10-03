@@ -12,6 +12,7 @@ PREVIOUS = ROOT / 'regression/v087'
 setup = r'''
 mock_time=1790921000;os.time=function() return math.floor(mock_time) end
 counts={find=0,roles=0,guard=0,appearance=0,pose=0,visibility=0,opacity=0,overlay_writes=0}
+query_counts={}
 LoopAsync=function(_,callback) poll=function() mock_time=mock_time+0.5;return callback() end end
 manager.IsActived=false;manager.CharacterUIIsOpened=false
 local role_query=proxy.GetAllRoles
@@ -40,8 +41,11 @@ end
 local find=FindAllOf
 FindAllOf=function(class)
  counts.find=counts.find+1
+ query_counts[class]=(query_counts[class] or 0)+1
  if class=='UI_InGame_ColorSetting_C' or class=='U_UI_InGame_ColorSetting' then return {settings} end
- return find(class)
+ local result=find(class)
+ if result and next(result)==nil then return nil end
+ return result
 end
 local actual_open=io.open
 io.open=function(path,mode)
@@ -69,14 +73,14 @@ package.loadlib=function(path,symbol)
   local out=assert(io.open(directory..group..'-response.json','wb'));out:write(json.encode(status));out:close()
  end
 end
-function reset_counts() for key in pairs(counts) do counts[key]=0 end end
+function reset_counts() for key in pairs(counts) do counts[key]=0 end;query_counts={} end
 '''
 
 keys = sorted(set(re.findall(r"'((?:Button_|WBP_|Overlay_|WG_)[A-Za-z0-9_]+)'", (ROOT / 'fd_clothing_guard/Scripts/customization.lua').read_text(encoding='utf-8'))))
 samples = {}
 checks = []
 for source in (PREVIOUS, ROOT):
-    version = 'v087' if source == PREVIOUS else 'v088'
+    version = 'v087' if source == PREVIOUS else 'candidate'
     with TemporaryDirectory(prefix='fd-performance-') as folder:
         scripts = Path(folder) / 'Scripts'
         shutil.copytree(source / 'fd_clothing_guard/Scripts', scripts, ignore=shutil.ignore_patterns('*.dll'))
@@ -92,8 +96,14 @@ for source in (PREVIOUS, ROOT):
             lua.globals().settings.visible = visible
             lua.execute('ticks(20);reset_counts();ticks(100)')
             samples[version + '_' + label] = dict(lua.globals().counts.items())
+            if source == ROOT:
+                assert lua.globals().query_counts['A_PreviewCharacterManager_C'] is None
+                assert lua.globals().query_counts['A_CustomManager_C'] is None
+                assert lua.globals().query_counts['A_PreviewCharacterManager'] is None
+                assert lua.globals().query_counts['A_CustomManager'] is None
+                assert lua.globals().query_counts['U_UI_InGame_ColorSetting'] is None
         assert not any('local wardrobe error' in message for message in lua.globals().logs.values())
-        if version == 'v088':
+        if source == ROOT:
             lua.execute('''
               -- Changed game/widget state is corrected on the next lightweight tick.
               settings.Button_PubicHairVisible.visibility=3;settings.WG_Selecter_PubicHair.IsLock=true
@@ -105,6 +115,13 @@ for source in (PREVIOUS, ROOT):
               helper_mode='valid';ticks(1);assert(settings.Button_PubicHairVisible.visibility==0)
               -- Catalog and object caches are invalidated at a real lifecycle boundary.
               reset_counts();map_post();ticks(1);assert(counts.roles==1 and counts.guard>=1)
+              -- A newly attached menu invalidates the persistent discovery cache.
+              local previous_settings=settings;settings=setting_widget('ReplacementSettings')
+              settings.InHall=true;settings.CustomData={Name='ADA'}
+              local settings_queries=query_counts['U_UI_InGame_ColorSetting'] or 0
+              hooks['/Script/UMG.UserWidget:AddToViewport'].post()
+              ticks(1);assert(query_counts['U_UI_InGame_ColorSetting']==settings_queries+1)
+              settings=previous_settings;hooks['/Script/UMG.UserWidget:AddToPlayerScreen'].post();ticks(1)
             ''')
             checks.append('changed UI values and toggle dependencies repaired next tick; failed/stale appearance probe restores originals within four ticks; recovery immediate')
             checks.append('map lifecycle immediately refreshes role/object caches and performs a fresh clothing guard handshake')
@@ -121,26 +138,35 @@ for source in (PREVIOUS, ROOT):
               cache.invalidate();FindAllOf=function() searches=searches+1;return {} end
               cache.find('Example');cache.find('Example');assert(searches==7)
               mock_time=mock_time+1;cache.find('Example');assert(searches==8)
+              cache.invalidate();FindAllOf=function() searches=searches+1;return nil end
+              assert(next(cache.find('Absent'))==nil);cache.find('Absent');assert(searches==9)
+              mock_time=mock_time+1;cache.find('Absent');assert(searches==10)
+              local persistent=dofile(directory..'object_cache.lua').open(false,false)
+              persistent.find('Absent');mock_time=mock_time+100;persistent.find('Absent');assert(searches==11)
+              persistent.invalidate();persistent.find('Absent');assert(searches==12)
+              FindAllOf=function() searches=searches+1;return {setting_widget('Persistent')} end
+              persistent.invalidate();persistent.find('Live');mock_time=mock_time+100;persistent.find('Live');assert(searches==13)
+              persistent.find('Live')[1].alive=false;persistent.find('Live');assert(searches==14)
               FindAllOf=original_find
             ''')
-            checks.append('object queries cache live results, refresh invalid objects and clock rollback, retry errors without caching, and recover empty lists in one second')
+            checks.append('nil and empty queries are cached; persistent actor queries refresh on lifecycle/invalid objects; newly attached settings menus invalidate discovery; errors remain retryable')
 
 for label in ('hidden_settings', 'visible_settings'):
-    old, new = samples['v087_' + label], samples['v088_' + label]
+    old, new = samples['v087_' + label], samples['candidate_' + label]
     assert old['guard'] == 110 and new['guard'] == 25, (old, new)
     assert old['appearance'] == 100 and new['appearance'] == 25
     assert old['pose'] == new['pose'] == 10
     assert old['roles'] == 100 and new['roles'] == 10
     assert new['find'] < old['find'] / 2
     assert old['overlay_writes'] == 110 and new['overlay_writes'] == 25
-assert samples['v088_visible_settings']['visibility'] == samples['v088_visible_settings']['opacity'] == 0
+assert samples['candidate_visible_settings']['visibility'] == samples['candidate_visible_settings']['opacity'] == 0
 assert samples['v087_visible_settings']['visibility'] == 3700 and samples['v087_visible_settings']['opacity'] == 1600
 checks.append('50 nominal seconds: steady probes 220 -> 60, role copies 100 -> 10, object queries more than halved, unchanged UI setters 5300 -> 0')
 
-unchanged = ('controller.lua', 'storage.lua', 'owned.lua', 'events.lua', 'poses.lua', 'fd_clothing_guard_v05.dll', 'fd_pose_unlock_v04.dll', 'fd_appearance_local_v02.dll')
+unchanged = ('controller.lua', 'storage.lua', 'poses.lua')
 for filename in unchanged:
     assert (ROOT / 'fd_clothing_guard/Scripts' / filename).read_bytes() == (PREVIOUS / 'fd_clothing_guard/Scripts' / filename).read_bytes(), filename
-checks.append('native DLLs, local file save mechanics, progression handlers and typed UI callbacks unchanged byte for byte; notification behavior checked separately')
+checks.append('local wardrobe file save mechanics and pose/progression Lua handlers unchanged byte for byte; native cloud isolation and durable appearance saves verified separately')
 result = {'passed': True, 'checks': checks, 'sample_ticks': 100, 'nominal_seconds': 50, 'samples': samples,
           'game_controlled': False, 'native_handshakes_simulated': True, 'fps_or_frame_time_measured': False,
           'baseline': 'v0.8.7', 'candidate': 'v'+json.loads((ROOT/'package-manifest.json').read_text(encoding='utf-8'))['version']}

@@ -1,6 +1,7 @@
 -- Expand only the local tattoo selector. Account ownership/favor stay untouched.
 local M={}
-function M.open(log,verify,resolve_role)
+function M.open(log,verify,resolve_role,visible)
+    visible=visible or function(ui) return ui:IsVisible() end
     local states,bridges,pool,reported,signatures={},{},{},{},{}
     local catalogue,indices
     local translator,translation_method,translation_language,translation_labels
@@ -352,7 +353,7 @@ function M.open(log,verify,resolve_role)
         end
     end
     local function apply(ui,data,name)
-        assert(valid(ui) and ui:IsVisible(),'tattoo UI unavailable or hidden')
+        assert(valid(ui) and visible(ui),'tattoo UI unavailable or hidden')
         name=role(name);assert(name and data and role(read(data,'Name'))==name,'unsupported active tattoo role')
         local active,hall=active_data(ui)
         assert(active and role(read(active,'Name'))==name,'active tattoo UI data is for another role')
@@ -370,7 +371,7 @@ function M.open(log,verify,resolve_role)
         -- menu allocates them. Hidden/expired UI states never own active clicks.
         local expired={}
         for key,state in pairs(states) do
-            if not valid(state.ui) or not valid(state.selector) or not state.ui:IsVisible()
+            if not valid(state.ui) or not valid(state.selector) or not visible(state.ui)
                 or not same(read(state.ui,'WG_Selecter_TattooStyle'),state.selector) then
                 expired[#expired+1]=key
             end

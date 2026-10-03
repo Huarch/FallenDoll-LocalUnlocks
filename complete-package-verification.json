@@ -1,7 +1,7 @@
 {
   "passed": true,
-  "archive": "FDLocalUnlocks-Playtest-v0.8.14-with-UE4SS.zip",
-  "sha256": "a6432185a20513c84819d34554546e59ef4424964320cdec63f161935be4cdba",
+  "archive": "FDLocalUnlocks-Playtest-v0.8.16-with-UE4SS.zip",
+  "sha256": "4d4d3f6f9daa282d0f23f59fb8bfbb482347520bbe69ee75d32c372148eb50ae",
   "mod_payload_count": 21,
   "ue4ss_runtime_count": 7,
   "patched_ue4ss_sha256": "fe439e413adeb048b38243a0e3ea878459b7f879237e20b56845ea121f5316e5",

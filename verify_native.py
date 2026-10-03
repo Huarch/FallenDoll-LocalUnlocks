@@ -13,7 +13,8 @@ def run_case(name):
     source=ROOT/'fd_clothing_guard/Scripts/fd_clothing_guard_v05.dll' if production else ROOT/'_build/fd_clothing_guard-fixture.dll'
     target=folder/'fd_clothing_guard_v05.dll'
     shutil.copy2(source,target)
-    for file in ('main.lua','json.lua','wardrobe.lua','storage.lua','controller.lua','overlay.lua','arrays.lua','owned.lua','events.lua'):shutil.copy2(ROOT/'fd_clothing_guard/Scripts'/file,folder/file)
+    for file in (ROOT/'fd_clothing_guard/Scripts').glob('*.lua'):
+        shutil.copy2(file,folder/file.name)
     nonce='offline-fixture-'+name
     (folder/'guard-request.txt').write_text(nonce)
     if name=='production_wrong_hash':

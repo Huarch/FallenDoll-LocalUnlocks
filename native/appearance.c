@@ -231,8 +231,9 @@ static void appearance_status(void) {
     int size=snprintf(data,sizeof(data),"{\"schema\":1,\"version\":\"0.2.0-startup-recovery-candidate\",\"nonce\":\"%s\",\"pid\":%lu,\"process_created\":\"%llu\",\"ready\":%s,\"exe_sha256\":\"%s\",\"error\":\"%s\",\"retryable\":%s,\"install_attempts\":%u,\"install_phase\":\"%s\",\"install_index\":%d,\"install_status\":%d,\"install_win32\":%lu,\"blocked_writes\":%lld,\"local_reads\":%lld,\"local_saves\":%lld,\"capture_errors\":%lld}\n",nonce,(unsigned long)GetCurrentProcessId(),(unsigned long long)creation.QuadPart,g_ready?"true":"false",g_exe_hash,g_error,g_retry_allowed?"true":"false",g_install_attempts,g_install_phase,g_install_index,(int)g_install_status,(unsigned long)g_install_win32,(long long)g_counts[0],(long long)g_counts[1],(long long)g_counts[2],(long long)g_counts[3]);
     if(size<=0 || size>=(int)sizeof(data) || !path_for(L"appearance-response.json",path) || !path_for(L"appearance-response.json.tmp",temporary))return;
     HANDLE out=CreateFileW(temporary,GENERIC_WRITE,0,NULL,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL);if(out==INVALID_HANDLE_VALUE)return;
-    BOOL okay=WriteFile(out,data,(DWORD)size,&written,NULL) && written==(DWORD)size && FlushFileBuffers(out);CloseHandle(out);
-    if(okay)MoveFileExW(temporary,path,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH);
+    BOOL okay=WriteFile(out,data,(DWORD)size,&written,NULL) && written==(DWORD)size;CloseHandle(out);
+    /* Only the status response is buffered; appearance-local.bin stays durable. */
+    if(okay)MoveFileExW(temporary,path,MOVEFILE_REPLACE_EXISTING);
 }
 __declspec(dllexport) int luaopen_fd_appearance_local(void *lua) {
     (void)lua;AcquireSRWLockExclusive(&g_state_lock);initialize_appearance();appearance_status();ReleaseSRWLockExclusive(&g_state_lock);return 0;
