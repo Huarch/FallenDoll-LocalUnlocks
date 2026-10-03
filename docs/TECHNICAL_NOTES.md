@@ -1,8 +1,16 @@
-# Playtest 本地服装、姿势与角色候选 Mod v0.8.13
+# Playtest 本地服装、姿势与角色候选 Mod v0.8.14
 
 安装包位于 [dist](../dist/)，仓库验证说明见 [REPOSITORY.md](../REPOSITORY.md)。
 
 安装目录仍为独立的 `ue4ss/Mods/fd_clothing_guard`。默认开启，没有快捷键。仅支持清单中指定哈希的当前 Playtest；不适用于 Demo、Legacy049。Desktop/VR 各自的实际使用结果需分别确认。
+
+## v0.8.14 纹身名称跟随游戏语言
+
+用户报告完整目录名称变为英文。v0.8.13 实际日志已确认从 `/Script/Angelscript.E_EnumAvatarCharacter` 建立十项目录；名称问题来自 Mod 直接写入英文角色标识。当前签名脚本的原 `GetUnlockTattoo` 对实际角色名调用 `GetLanguage`，Celia 使用键 `CELIA`。`GetLanguage` 进一步调用当前 `U_BP_TranslationSystem.FindTheMatchSubStr`，根据系统 Language 字段选取原翻译，空语言项沿用游戏自己的英文回退。
+
+本版使用同一翻译方法及角色键。当前进程只读反射确认 Key 为 NameProperty、MatchStr 为 FString 输出、ReturnValue 为 BoolProperty，实际调用前再次校验。原实现可能在输出有效文本时返回 false，因此以有效的 MatchStr 为准。仅选择属于当前 UI 的翻译子系统；缓存按实例和语言变化重建，稳定界面不重复翻译查询、对象枚举或文字设置。翻译暂不可用时保留原控件文字并记录原因，不强制写入英文。
+
+十四组纹身离线检查包括完整十项本地化、CELIA 键、中文/日文/英文切换、翻译实例重建、有效 false 返回和稳定界面无重复查询。模拟文本用于验证路由；实际语言名称以游戏翻译表为准，新的界面显示仍需手动重启确认。图案编号、真实亲密度、云端隔离、原生 DLL 和本地外观文件格式保持不变。
 
 ## v0.8.13 运行时角色名称转换回退
 

@@ -3,6 +3,7 @@ local M={}
 function M.open(log,verify,resolve_role)
     local states,bridges,pool,reported,signatures={},{},{},{},{}
     local catalogue,indices
+    local translator,translation_method,translation_language,translation_labels
     local hook_ready=false
     local allocated=0
     local native_path='/Script/UMG.Widget:ForceLayoutPrepass'
@@ -63,7 +64,7 @@ function M.open(log,verify,resolve_role)
             n=n and n:match('([^:]+)$')
             n=n and n:lower()
             assert(n and canonical[n] and not found[n],'avatar enum must contain ten distinct supported female roles')
-            found[n]=true;list[#list+1]={id=id,role=n,label=canonical[n]};map[id]=#list-1
+            found[n]=true;list[#list+1]={id=id,role=n,key=n=='celia' and 'CELIA' or canonical[n]};map[id]=#list-1
         end
         local count=0;for n in pairs(canonical) do assert(found[n],'avatar enum is missing '..n);count=count+1 end
         assert(count==10 and #list==10,'incomplete local tattoo catalogue')
@@ -145,12 +146,69 @@ function M.open(log,verify,resolve_role)
     end
     local function set(o,key,value) if read(o,key)~=value then o[key]=value end end
     local function enabled(button,on) if button:GetIsEnabled()~=on then button:SetIsEnabled(on) end end
+    local function owns_translation(ui,system)
+        if not valid(ui) or not valid(system) then return false end
+        local owner=system:GetOuter()
+        local outer=ui
+        for _=1,16 do
+            if not valid(outer) then break end
+            if same(outer,owner) then return true end
+            outer=outer:GetOuter()
+        end
+        local ui_world,system_world=ui:GetWorld(),system:GetWorld()
+        return valid(ui_world) and valid(system_world) and same(ui_world,system_world) or false
+    end
+    local function translated(ui,entry)
+        if not valid(translator) or not owns_translation(ui,translator) then
+            translator,translation_method,translation_language,translation_labels=nil,nil,nil,nil
+            local candidates=FindAllOf('U_BP_TranslationSystem')
+            if type(candidates)=='table' then
+                for _,object in pairs(candidates) do
+                    if valid(object) and not object:GetFullName():find('Default__',1,true) and owns_translation(ui,object) then
+                        assert(not translator,'multiple translation systems own this UI');translator=object
+                    end
+                end
+            end
+            assert(valid(translator),'current UI translation system unavailable')
+        end
+        local language=read(translator,'Language')
+        assert(type(language)=='number' and language==math.floor(language),'current translation language unavailable')
+        if not valid(translation_method) then
+            local fn=read(translator,'FindTheMatchSubStr')
+            assert(valid(fn),'original translation lookup unavailable')
+            local fields,count={},0
+            fn:ForEachProperty(function(p)
+                fields[text(p:GetFName())]=text(p:GetClass():GetFName());count=count+1
+            end)
+            assert(count==3 and fields.Key=='NameProperty' and fields.MatchStr=='StrProperty'
+                and fields.ReturnValue=='BoolProperty','original translation lookup signature differs')
+            translation_method=fn
+        end
+        if translation_language~=language or not translation_labels then
+            translation_language=language;translation_labels={}
+        end
+        local value=translation_labels[entry.id]
+        if not value then
+            local out={}
+            -- The original GetLanguage ignores this bool; the AS implementation
+            -- also returns false when MatchStr contains a valid translation.
+            local result=translation_method(translator,FName(entry.key),out)
+            assert(type(result)=='boolean','translation lookup did not return its verified bool')
+            value=text(out.MatchStr)
+            assert(value and #value>0,'original translation is empty for '..entry.key)
+            translation_labels[entry.id]=value
+        end
+        report('localization','original game translations active; language='..language)
+        return value
+    end
     local function label(state,id)
         local entry=catalogue[indices[id]+1]
         local control=read(state.selector,'TextBlock_Value')
         assert(valid(control),'tattoo value text control unavailable')
+        local ok,value=pcall(translated,state.ui,entry)
+        if not ok then report('localization unavailable',value);return end
         local old=text(control:GetText())
-        if old~=entry.label then control:SetText(FText(entry.label)) end
+        if old~=value then control:SetText(FText(value)) end
     end
     local function restore_state(state)
         state.active=false;state.pending=nil

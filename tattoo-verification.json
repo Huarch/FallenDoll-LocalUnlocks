@@ -12,7 +12,9 @@
     "failed bridge detachment leaves an inert rooted object that cannot be reused for a new UI",
     "forty recreated menus reuse detached bridges without new allocations or exhausting the instance limit",
     "actual userdata with failing ToString resolves YanShi and ADA through verified pure native string comparison; full UI selection reaches ID9; unknown roles stop clicks",
-    "AngelScript enum package and exact-name discovery both supply the validated full catalogue when the native package path is absent"
+    "AngelScript enum package and exact-name discovery both supply the validated full catalogue when the native package path is absent",
+    "all ten labels use original translations including CELIA; valid false-return output is accepted; language changes refresh labels without changing style IDs; stable UI makes no lookup/search/setter calls",
+    "rebuilt translation subsystem invalidates cached labels; unavailable translation retains the original label and full selector, then recovers without an English override"
   ],
   "actual_lua": true,
   "umg_and_delegates_simulated": true,

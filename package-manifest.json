@@ -1,12 +1,12 @@
 {
-  "version": "0.8.13",
+  "version": "0.8.14",
   "edition": "Playtest",
-  "scope": "complete ten-style local tattoo selector with verified native FString role comparison fallback; real affinity and native isolation unchanged",
+  "scope": "full local tattoo selector uses original translation subsystem and current language; local persistence and native isolation unchanged",
   "exe_sha256": "290760a7b8c57d4a841fb3484f3159aec8f3164cb9a797e185c60f851b51f57d",
   "pak02_sha256": "1bd834d1bd5992e8c65436b21687527a53c3ad2e58aa7651e877a876738978ea",
   "runtime_verified": false,
   "payload": {
-    "Scripts\\main.lua": "0f43842096d5cfdf32b9ff9d6d5bdb0dc04db907cf0e4976d8a812498a7a1e6f",
+    "Scripts\\main.lua": "1ba649a3bf6c0f850fe75afd3e6165869a9a3ee78f492dd5c4363e84dd636075",
     "Scripts\\notifications.lua": "8fd182113b1a9b1f5ea532b6ef8492562a202d6495a64b4968fba318d4cfdcae",
     "Scripts\\json.lua": "0eaccda57fabc0330736de25f45cf589821a42b5e0fe02e4e3125f7dc0bf2b7e",
     "Scripts\\wardrobe.lua": "64d7a1c704453ddff2045a442989f1937c8007deedd7dddf56bcb5f4088464e5",
@@ -26,7 +26,7 @@
     "LICENSE-MinHook.txt": "d5c2224982b0b95a16b098a561335fa93f3eaf4d0aa964b7843edb986df78dc8",
     "LICENSE-json.txt": "169e3f64a567169385d73eb6cfb0e0e54bbcebe5fa764e8ae02aa55d8a92f4ca",
     "Scripts\\presets.lua": "9cc2648d0f4380a1454b989b2311379d0641bc1b0345212c3996b3ef794fe020",
-    "Scripts\\tattoos.lua": "c3459c0f9cc7e6d6fff6b0e5cb50b976f42d9a3425ea42328ea0757edda19c93"
+    "Scripts\\tattoos.lua": "086102988047f46d759ccff2b43fe997f56e1a3f4e4bbfbc16f0ba3ff018a4e2"
   },
   "previous_dll_sha256": "d88d8e8850e52280409ab1efba071c0ca622592201cfc387798720701d484e18",
   "native_unlock_version": "0.4.0-startup-recovery-candidate",

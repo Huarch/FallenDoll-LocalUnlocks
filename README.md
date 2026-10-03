@@ -1,4 +1,4 @@
-# FallenDoll Local Unlocks · v0.8.13
+# FallenDoll Local Unlocks · v0.8.14
 
 Fallen Doll **Playtest** 本地解锁 Mod，默认开启，无快捷键。完整包已包含兼容 UE4SS，仅支持安装脚本校验通过的游戏版本。
 
@@ -11,7 +11,7 @@ Fallen Doll **Playtest** 本地解锁 Mod，默认开启，无快捷键。完整
 
 ## 安装与更新
 
-1. 解压完整安装包 `FDLocalUnlocks-Playtest-v0.8.13-with-UE4SS.zip`。
+1. 解压完整安装包 `FDLocalUnlocks-Playtest-v0.8.14-with-UE4SS.zip`。
 2. 在解压目录打开 PowerShell，运行：
 
    ```powershell
@@ -36,6 +36,10 @@ Fallen Doll **Playtest** 本地解锁 Mod，默认开启，无快捷键。完整
 未购操作角色的选择只保留在当前游戏进程；服务端是否接受未购内容的成长由服务器决定。
 
 卸载时先退出游戏，再运行 `Uninstall-ClothingGuard.ps1`。下次启动恢复原账户外观，本地存档保留在卸载备份中。UE4SS 会保留，供其他 Mod 使用。
+
+## v0.8.14 更新
+
+纹身名称改为读取游戏原翻译系统，跟随游戏语言设置；切换语言时刷新名称缓存，稳定界面不重复查询翻译。图案编号、解锁和本地保存沿用上一版。通过离线多语言检查，实际界面显示需手动重启确认。
 
 ## v0.8.13 更新
 

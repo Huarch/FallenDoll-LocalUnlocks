@@ -11,6 +11,7 @@ lua.execute(r'''
 logs={};changes={};native_calls={};hooks={};roots={};writes=0;allocations=0
 ready=true;enum_reads=0;favor_reads=0;favor_writes=0;serial=100;visible=true
 FText=function(value) return {ToString=function() return value end,value=value} end
+FName=function(value) return {ToString=function() return value end,value=value} end
 local name=function(value) return {ToString=function() return value end} end
 function object(class,label)
  serial=serial+1
@@ -26,6 +27,33 @@ function object(class,label)
  return o
 end
 world=object('World','/Game/Test.Test')
+translation_calls=0;translation_searches=0
+translations={
+ [0]={Alet='Alet',Erika='Erika',Anya='Anya',CELIA='Celia',Elizabeth='Elizabeth',Juzi='Juzi',Talon='Talon',Galatea='Galatea',YanShi='YanShi',ADA='ADA'},
+ [1]={Alet='阿莱特',Erika='艾丽卡',Anya='安雅',CELIA='西莉亚',Elizabeth='伊丽莎白',Juzi='橘子',Talon='塔隆',Galatea='伽拉忒亚',YanShi='偃师',ADA='艾达'},
+ [2]={Alet='アレット',Erika='エリカ',Anya='アーニャ',CELIA='セリア',Elizabeth='エリザベス',Juzi='ジュズ',Talon='タロン',Galatea='ガラテア',YanShi='ヤンシ',ADA='エイダ'}
+}
+function translation_system(label)
+ local system=object('U_BP_TranslationSystem',label);system.Language=0
+ system.GetOuter=function() return world end
+ local fn=object('Function','/Script/Angelscript.U_BP_TranslationSystem:FindTheMatchSubStr')
+ fn.ForEachProperty=function(_,callback)
+  for _,spec in ipairs({{'Key','NameProperty'},{'MatchStr','StrProperty'},{'ReturnValue','BoolProperty'}}) do
+   local prop=object(spec[2],spec[1]);prop.GetClass=function() return object('FieldClass',spec[2]) end;callback(prop)
+  end
+ end
+ setmetatable(fn,{__call=function(_,self,key,out)
+  assert(self==system and type(out)=='table');translation_calls=translation_calls+1
+  out.MatchStr=FText((translations[self.Language] or {})[key:ToString()] or '')
+  return false -- Valid text with false is the current signed script behavior.
+ end})
+ system.FindTheMatchSubStr=fn;return system
+end
+translator=translation_system('/Engine/Transient.Translation')
+FindAllOf=function(class)
+ if class=='U_BP_TranslationSystem' then translation_searches=translation_searches+1;return {translator} end
+ return {}
+end
 function delegate()
  local entries={}
  local d={}
@@ -99,6 +127,7 @@ end
 function fixture(hall)
  local ui=object('U_UI_InGame_ColorSetting','/Engine/Transient.Settings')
  ui.InHall=hall;ui.CustomData={Name='Talon',TatooStyle=0};ui.FemaleData={Name='ADA',TatooStyle=0}
+ ui.GetOuter=function() return world end
  ui.WG_Selecter_TattooVisible=object('U_WG_Slider_Costume','/Engine/Transient.TattooVisible')
  local s=object('U_WG_Slider_Costume','/Engine/Transient.TattooStyle')
  s.CurrentIndex=0;s.MaxIndex=0;s.IsNone=true;s.IsEnabledChange=false;s.IsLock=true
@@ -238,7 +267,8 @@ selector.GetVisibility=function() return 0 end
 selector.GetRenderOpacity=function() return 1 end
 selector.SetVisibility=function() end;selector.SetRenderOpacity=function() end
 selector.UnlockLevel=5
-FindAllOf=function() return {ui} end
+local base_find=FindAllOf
+FindAllOf=function(class) if class=='U_BP_TranslationSystem' then return base_find(class) end;return {ui} end
 local raw=assert(io.tmpfile());assert(type(raw)=='userdata')
 local methods=debug.getmetatable(raw).__index;local previous=methods.ToString
 methods.ToString=function() error('runtime FString wrapper conversion unavailable') end
@@ -294,6 +324,33 @@ controller=open();assert(apply());assert(selector.MaxIndex==9);controller.restor
 StaticFindObject=find;FindAllOf=all;enum.GetFullName=old_name
 ''')
 checks.append('AngelScript enum package and exact-name discovery both supply the validated full catalogue when the native package path is absent')
+lua.execute('''
+ui,selector,manager=fixture(true);controller=open();translator.Language=1
+for id=0,9 do
+ ui.CustomData.TatooStyle=id;assert(apply())
+ local key=id==3 and 'CELIA' or styles[id+1]
+ assert(selector.CurrentIndex==id and selector.TextBlock_Value.value==translations[1][key])
+end
+assert(selector.TextBlock_Value.value=='艾达')
+local reads,searches,setters=translation_calls,translation_searches,writes
+for i=1,100 do assert(apply()) end
+assert(translation_calls==reads and translation_searches==searches and writes==setters)
+translator.Language=2;assert(apply());assert(selector.CurrentIndex==9 and selector.TextBlock_Value.value=='エイダ')
+click('Button_Right');assert(changes[#changes].id==0 and selector.TextBlock_Value.value=='アレット')
+translator.Language=0;assert(apply());assert(selector.CurrentIndex==0 and selector.TextBlock_Value.value=='Alet')
+''')
+checks.append('all ten labels use original translations including CELIA; valid false-return output is accepted; language changes refresh labels without changing style IDs; stable UI makes no lookup/search/setter calls')
+lua.execute('''
+local previous=translator;previous.alive=false
+translator=translation_system('/Engine/Transient.NewTranslation');translator.Language=1
+assert(apply());assert(selector.TextBlock_Value.value=='阿莱特')
+local before=#changes;ui.CustomData.TatooStyle=9;translator.Language=7
+assert(apply());assert(selector.MaxIndex==9 and selector.CurrentIndex==9 and #changes==before)
+assert(selector.TextBlock_Value.value=='阿莱特') -- no forced English fallback
+translator.Language=1;assert(apply());assert(selector.TextBlock_Value.value=='艾达')
+controller.restore();translator.Language=0
+''')
+checks.append('rebuilt translation subsystem invalidates cached labels; unavailable translation retains the original label and full selector, then recovers without an English override')
 result={'passed':True,'checks':checks,'actual_lua':True,'umg_and_delegates_simulated':True,'game_controlled':False,'real_game_tattoo_verified':False}
 (ROOT/'tattoo-verification.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
 print(json.dumps(result,indent=2))
