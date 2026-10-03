@@ -1,8 +1,9 @@
 -- Apply the original customization widget states locally. No favor queries or writes.
 local M={}
-function M.open(log,directory)
+function M.open(log,directory,verify)
     directory=directory or assert(debug.getinfo(1,'S').source:gsub('^@',''):match('^(.*[/\\])'))
     local objects=dofile(directory..'object_cache.lua').open(2)
+    local tattoos=dofile(directory..'tattoos.lua').open(log,verify)
     local originals,reported,reasons={},{},{}
     local waiting_for_widget=false
     local names={alet=true,erika=true,anya=true,celia=true,elizabeth=true,juzi=true,talon=true,galatea=true,yanshi=true,ada=true}
@@ -65,7 +66,7 @@ function M.open(log,directory)
             for i=2,4 do visible(ui,spec[i],on) end
             opacity(ui,spec[5],on);opacity(ui,spec[4],on)
         end
-        -- Respect role-specific slider visibility and the existing tattoo catalogue.
+        -- Respect role-specific slider visibility; tattoo IDs remain local.
         option(ui,'WG_Slider_BreastSize');option(ui,'WG_Selecter_PubicHair')
         local tattoo=read(ui,'TattooVisible')==true
         visible(ui,'Button_TattooVisible',true);opacity(ui,'Overlay_TattooVisible',true)
@@ -73,10 +74,12 @@ function M.open(log,directory)
         for _,key in ipairs({'Button_TattooColor','Button_TattooGlowingColor','WBP_RefreshTattooColor','WBP_RefreshTattooGlowingColor'}) do visible(ui,key,tattoo) end
         opacity(ui,'Overlay_TattooColor',tattoo);opacity(ui,'Overlay_TattooGlowingColor',tattoo)
         option(ui,'WG_Selecter_TattooStyle')
+        tattoos.apply(ui,data,name)
         local address=ui:GetAddress()
         if not reported[address] then reported[address]=true;log('LOCAL customization controls enabled for '..name..'; account affinity unchanged') end
     end
     local function restore()
+        tattoos.restore()
         for _,v in pairs(originals) do
             if valid(v.object) then pcall(function()
                 v.object:SetVisibility(v.visibility);v.object:SetRenderOpacity(v.opacity)

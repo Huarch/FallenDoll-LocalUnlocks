@@ -54,14 +54,18 @@ function M.open(directory,json,log)
     if not status or (status.ready~=true and status.retryable~=true) then return {tick=function() end,ready=function() return false end} end
     local probe,probe_error=package.loadlib(directory..'fd_appearance_local_v02.dll','fd_appearance_local_probe')
     if not probe then report(nil,probe_error);return {tick=function() end,ready=function() return false end} end
-    local ui=dofile(directory..'customization.lua').open(log)
     local ready=status.ready==true
+    local function verify()
+        local current,problem=request(probe);report(current,problem)
+        ready=current~=nil and current.ready==true
+        return ready
+    end
+    local ui=dofile(directory..'customization.lua').open(log,directory,verify)
     local polls=0
     return {ready=function() return ready end,tick=function(force)
         polls=polls+1
         if force or not ready or polls>=4 then
-            local current,problem=request(probe);report(current,problem)
-            ready=current~=nil and current.ready==true;polls=0
+            verify();polls=0
         end
         ui.tick(ready)
     end}

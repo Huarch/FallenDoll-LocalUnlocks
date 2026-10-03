@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "checks": [
+    "complete runtime enum supplies ten real style IDs; selector display matches index and enable state",
+    "Desktop and VR buttons wrap full catalogue and broadcast original type18 with real ID; old filtered handlers never run",
+    "unchanged UI makes no repeated native setters, bindings or enum reads",
+    "cloud/local restore and original selector rebuild map actual style ID and remove only restored own handlers",
+    "unrelated bindings survive; fresh isolation failure prevents apply; removed original handlers and selector state restore",
+    "room uses FemaleData; hidden controls do nothing; role changes read fresh identity and style",
+    "incomplete enum or missing original subscriber leaves selectors and native handlers untouched",
+    "foreign-world managers are rejected before binding and before clicks; original controls restore without applying",
+    "failed bridge detachment leaves an inert rooted object that cannot be reused for a new UI",
+    "forty recreated menus reuse detached bridges without new allocations or exhausting the instance limit"
+  ],
+  "actual_lua": true,
+  "umg_and_delegates_simulated": true,
+  "game_controlled": false,
+  "real_game_tattoo_verified": false
+}

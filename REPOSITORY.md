@@ -1,10 +1,10 @@
 # FallenDoll-LocalUnlocks
 
-Private archive of the independent Fallen Doll Playtest local unlock Mod, v0.8.11.
+Private archive of the independent Fallen Doll Playtest local unlock Mod, v0.8.12.
 
 ## Install
 
-Use the complete package in `dist/FDLocalUnlocks-Playtest-v0.8.11-with-UE4SS.zip`, or run `Install-ClothingGuard.ps1` from this repository on the supported Windows installation. Pass `-GameRoot` for a different installation path. The installer validates the exact game build, backs up the existing Mod and preserves local save files. A manual game restart is required. The complete package installs the verified Playtest UE4SS runtime when needed, preserves existing settings/shared Lua files and other Mods, and backs up replaced runtime files. An unrelated dwmapi.dll loader is refused. UE4SS is retained when uninstalling only this Mod.
+Use the complete package in `dist/FDLocalUnlocks-Playtest-v0.8.12-with-UE4SS.zip`, or run `Install-ClothingGuard.ps1` from this repository on the supported Windows installation. Pass `-GameRoot` for a different installation path. The installer validates the exact game build, backs up the existing Mod and preserves local save files. A manual game restart is required. The complete package installs the verified Playtest UE4SS runtime when needed, preserves existing settings/shared Lua files and other Mods, and backs up replaced runtime files. An unrelated dwmapi.dll loader is refused. UE4SS is retained when uninstalling only this Mod.
 
 See README.md for features, isolation rules, rollback and performance changes. This repository is independent of the public MotionBridge and MotionBridge-GameMod repositories.
 
@@ -17,6 +17,7 @@ python -m pip install -r requirements-dev.txt
 python verify_local.py
 python verify_presets.py
 python verify_customization.py
+python verify_tattoos.py
 python verify_customization_names.py
 python verify_startup_lua.py
 python verify_pose_interface.py

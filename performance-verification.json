@@ -11,49 +11,49 @@
   "nominal_seconds": 50,
   "samples": {
     "v087_hidden_settings": {
+      "guard": 110,
       "overlay_writes": 110,
       "opacity": 0,
-      "visibility": 0,
-      "roles": 100,
-      "guard": 110,
-      "pose": 10,
       "find": 700,
-      "appearance": 100
+      "roles": 100,
+      "pose": 10,
+      "appearance": 100,
+      "visibility": 0
     },
     "v087_visible_settings": {
+      "guard": 110,
       "overlay_writes": 110,
       "opacity": 1600,
-      "visibility": 3700,
-      "roles": 100,
-      "guard": 110,
-      "pose": 10,
       "find": 700,
-      "appearance": 100
+      "roles": 100,
+      "pose": 10,
+      "appearance": 100,
+      "visibility": 3700
     },
     "v088_hidden_settings": {
-      "visibility": 0,
-      "appearance": 25,
       "guard": 25,
-      "find": 210,
-      "pose": 10,
       "overlay_writes": 25,
+      "opacity": 0,
       "roles": 10,
-      "opacity": 0
+      "pose": 10,
+      "visibility": 0,
+      "find": 210,
+      "appearance": 25
     },
     "v088_visible_settings": {
-      "visibility": 0,
-      "appearance": 25,
       "guard": 25,
-      "find": 210,
-      "pose": 10,
       "overlay_writes": 25,
+      "opacity": 0,
       "roles": 10,
-      "opacity": 0
+      "pose": 10,
+      "visibility": 0,
+      "find": 210,
+      "appearance": 25
     }
   },
   "game_controlled": false,
   "native_handshakes_simulated": true,
   "fps_or_frame_time_measured": false,
   "baseline": "v0.8.7",
-  "candidate": "v0.8.11"
+  "candidate": "v0.8.12"
 }

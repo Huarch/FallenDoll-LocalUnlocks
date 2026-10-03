@@ -4,7 +4,7 @@ import json,shutil
 from lupa import LuaRuntime
 ROOT=Path(__file__).resolve().parent
 scripts=ROOT/'_build/customization-fixture/Scripts';scripts.mkdir(parents=True,exist_ok=True)
-for name in ('json.lua','customization.lua','appearance.lua','object_cache.lua'):shutil.copy2(ROOT/'fd_clothing_guard/Scripts'/name,scripts/name)
+for name in ('json.lua','customization.lua','appearance.lua','object_cache.lua','tattoos.lua'):shutil.copy2(ROOT/'fd_clothing_guard/Scripts'/name,scripts/name)
 lua=LuaRuntime(unpack_returned_tuples=True);lua.globals().directory=str(scripts)+'/'
 lua.execute(r'''
 logs={};log=function(s) logs[#logs+1]=s end

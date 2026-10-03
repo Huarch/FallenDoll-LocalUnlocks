@@ -1,8 +1,8 @@
 {
   "passed": true,
-  "archive": "FDLocalUnlocks-Playtest-v0.8.11.zip",
-  "sha256": "837a5016714f51bed8e1485b088737aeaf3e6936434f99a02345890adea3ca2d",
-  "payload_count": 20,
+  "archive": "FDLocalUnlocks-Playtest-v0.8.12.zip",
+  "sha256": "1243b6ec55e0fed6b778eb9ec82f56ed472ee2b0263b4c4060893972c51500b7",
+  "payload_count": 21,
   "dlls": {
     "fd_clothing_guard_v05.dll": {
       "exports": [

@@ -4,7 +4,7 @@
     "both partial-install failures restore all original target bytes",
     "exact prologues relocate and restore; allocator mismatch changes no target",
     "original appearance is returned until a local selection exists",
-    "appearance writes are captured locally; read copies restore pubic visibility, color and all remaining fields",
+    "appearance writes are captured locally; read copies restore full tattoo style ID9/type18, pubic visibility, color and remaining fields",
     "other roles and caller source buffers remain unchanged; engine allocator owns output copies",
     "file reload retains appearance independently of the game session",
     "cold player snapshot does not receive a synthetic appearance",

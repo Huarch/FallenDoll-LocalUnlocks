@@ -54,7 +54,7 @@ def release(value):
   a.data=None;a.num=a.max=0
 def read(value):return [c.string_at(a.data,a.num*size) if a.num else b'' for a,size in zip(value.parts,sizes)]
 real=[struct.pack('<B3xf',0,0.5),bytes((2,0)),struct.pack('<B3x4f',3,0.2,0.3,0.4,1),struct.pack('<if',23,0.25)]
-local=[struct.pack('<B3xfB3xf',0,0.8,17,0.9),bytes((2,1)),struct.pack('<B3x4f',3,0.8,0.7,0.6,1),struct.pack('<if',23,0.85)]
+local=[struct.pack('<B3xfB3xf',0,0.8,18,9.0),bytes((2,1)),struct.pack('<B3x4f',3,0.8,0.7,0.6,1),struct.pack('<if',23,0.85)]
 @Get
 def original(proxy,name,out):
  try:calls.append(c.wstring_at(name.contents.data));fill(out.contents,real)
@@ -72,7 +72,7 @@ checks.append('original appearance is returned until a local selection exists')
 d.fd_app_test_set(proxy,c.byref(name),c.byref(source));assert read(source)==saved_source
 assert d.fd_app_test_count(0)==1 and d.fd_app_test_count(2)==1
 d.fd_app_test_get(proxy,c.byref(name),c.byref(out));assert read(out)==local
-checks.append('appearance writes are captured locally; read copies restore pubic visibility, color and all remaining fields')
+checks.append('appearance writes are captured locally; read copies restore full tattoo style ID9/type18, pubic visibility, color and remaining fields')
 assert all(out.parts[i].data!=source.parts[i].data for i in range(4))
 d.fd_app_test_get(proxy,c.byref(other),c.byref(out));assert read(out)==real
 checks.append('other roles and caller source buffers remain unchanged; engine allocator owns output copies')

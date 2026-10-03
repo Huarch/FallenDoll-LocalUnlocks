@@ -1,8 +1,18 @@
-# Playtest 本地服装、姿势与角色候选 Mod v0.8.11
+# Playtest 本地服装、姿势与角色候选 Mod v0.8.12
 
 安装包位于 [dist](../dist/)，仓库验证说明见 [REPOSITORY.md](../REPOSITORY.md)。
 
 安装目录仍为独立的 `ue4ss/Mods/fd_clothing_guard`。默认开启，没有快捷键。仅支持清单中指定哈希的当前 Playtest；不适用于 Demo、Legacy049。Desktop/VR 各自的实际使用结果需分别确认。
+
+## v0.8.12 完整纹身选择器
+
+当前签名缓存的 `GetUnlockTattoo` 按角色亲密功能过滤十个头像对应样式，原左右回调每次重新生成该过滤列表。单独解除按钮锁定不能开放完整目录。本版只接管当前可见人物设置 `WG_Selecter_TattooStyle` 的四个原生按钮；按当前客户端枚举验证十个真实 ID，不包含枚举结束标记。使用真实外观数据将 ID 映射到界面索引及名称，保留其他按钮绑定。显示开关不受本模块接管。
+
+点击前重新确认原生外观隔离就绪、活动角色、管理器与 UI 的世界和拥有关系，并验证原 `OnCustomChange` 的 byte/double 签名；通过原 `OnSliderChange` 广播类型 18 和真实图案 ID。大厅和场内仍由各自原管理器应用外观，既有 `SetRoleAppearance` 隔离记录到 `appearance-local.bin`。不修改真实亲密 getter、成长、账户所有权、游戏 EXE、PAK 或签名缓存，三个原生 DLL 保持原字节。
+
+使用已验证的原生 `ForceLayoutPrepass` 桥和弱引用准备流程，不注册内部 AngelScript 函数 Hook。仅删除选择器自己的原按钮绑定；失败恢复原处理，无法确认解绑的桥对象不复用。枚举、函数签名及桥对象在本 Lua 会话缓存，稳定界面不重复设置文字、按钮或事件绑定。
+
+离线验证覆盖完整编号循环、Desktop/VR 按钮分发、外观文件保存和重载、角色/世界变化、隔离失败及原处理恢复。模拟控件不能证明真实图案渲染；游戏内图案及跨场景恢复仍需手动验证。
 
 ## v0.8.11 本地保存成功通知
 

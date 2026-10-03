@@ -39,7 +39,11 @@ controller.tick(false);assert(ui.Button_PubicHairVisible.visibility==3)
 controller.tick(true)
 assert(ui.Button_PubicHairVisible.visibility==0 and ui.Button_PubicHairVisibleTips.visibility==3)
 assert(not ui.WG_Selecter_PubicHair.IsLock and ui.WG_Selecter_PubicHair.UnlockLevel==0)
-assert(ui.Button_PubicHairColor.visibility==3 and logs[1]:find('LOCAL customization controls enabled for Talon',1,true))
+local enabled_notice=false
+for _,message in ipairs(logs) do
+ if message:find('LOCAL customization controls enabled for Talon',1,true) then enabled_notice=true end
+end
+assert(ui.Button_PubicHairColor.visibility==3 and enabled_notice)
 ''')
 checks=['actual userdata reproduces previous silent early return; patched script resolves FString and opens local controls only when ready']
 lua.execute("ui.PubicHairVisible=true;controller.tick(true);assert(ui.Button_PubicHairColor.visibility==0 and ui.WBP_RefreshPubicHair.visibility==0);ui.PubicHairVisible=false;controller.tick(true);assert(ui.Button_PubicHairColor.visibility==3)")
