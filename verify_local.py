@@ -31,17 +31,19 @@ with TemporaryDirectory(prefix='fd-auto-wardrobe-') as folder:
     ''')
     checks.append('actual UFunction return shape: Lua sequence of parameter wrappers, unlike remote property TArray; role catalogue and presets use this shape')
     lua.execute((scripts/'main.lua').read_text(encoding='utf-8'),name='@'+str(scripts/'main.lua'))
-    lua.execute('manager.IsActived=false;manager.CharacterUIIsOpened=false;ticks(4);assert(bridge_serial==200 and hook_id==0 and #ui.SavePreset:GetBindings()==0)')
+    lua.execute('manager.IsActived=false;manager.CharacterUIIsOpened=false;ticks(4);assert(bridge_serial==200 and hook_id==4 and #ui.SavePreset:GetBindings()==0)')
     assert not save.exists()
-    lua.execute('manager.IsActived=true;manager.CharacterUIIsOpened=true;ticks(2);assert(bridge_serial==200 and hook_id==0)')
+    lua.execute('manager.IsActived=true;manager.CharacterUIIsOpened=true;ticks(2);assert(bridge_serial==205 and hook_id==4)')
     lua.execute('ticks(3);assert(next(keys)==nil and ui.IsShowUnownedCloth)')
     lua.execute('assert(primed==5 and bridge_serial==205)')
-    checks.append('player-data loading and unsettled wardrobe create no observers; all five engine weak serials primed before Add')
+    checks.append('inactive player-data loading creates no delegate receivers; persistent hooks are prepared at startup; open Desktop wardrobe binds five events immediately')
     data=json.loads(save.read_text(encoding='utf-8'))
     original=data['roles']['role-id:1']['original']
     assert original['parts']==[{'type':2,'good':111}]
     lua.execute('assert(source_unowned.IsOwned and ui_unowned.IsOwned and #authoritative_inventory.owned_goods==1 and authoritative_inventory.owned_goods[1]==111)')
     checks.append('automatic startup; local manager and UI copies owned; authoritative inventory unchanged; no keys')
+    lua.execute('hall_active=true;manager.CharacterUIIsOpened=true;map_post();ticks(2);assert((lobby_restore_calls or 0)==0);manager.IsActived=false;manager.CharacterUIIsOpened=false;ticks(2);assert(lobby_restore_calls==1);ticks(2);assert(lobby_restore_calls==1);hall_active=false;manager.IsActived=true;manager.CharacterUIIsOpened=true;ticks(4)')
+    checks.append('title restore skips an open character UI, then rebuilds once after it closes and the local overlay is available')
     # A normal equip must cross the manager ownership check, then persist in
     # the event callback before either a polling tick or a manual save.
     lua.execute('normal_equip_unowned()')
@@ -71,19 +73,21 @@ with TemporaryDirectory(prefix='fd-auto-wardrobe-') as folder:
     checks.append('close/reopen restores isolated outfit without overwriting original archive')
     # The precise Func=0 failure from the current game is enforced by the
     # fixture; only a native UWidget function can be registered.
-    lua.execute('ticks(20);assert(hook_id==2);assert(#ui.SavePreset:GetBindings()==1 and #ui.LoadPreset:GetBindings()==1)')
+    lua.execute('ticks(20);assert(hook_id==4);assert(#ui.SavePreset:GetBindings()==1 and #ui.LoadPreset:GetBindings()==1)')
     before=save.read_bytes()
-    lua.execute('StaticFindObject("/Script/UMG.Widget:ForceLayoutPrepass")(ui);assert(hook_id==2)')
+    lua.execute('StaticFindObject("/Script/UMG.Widget:ForceLayoutPrepass")(ui);assert(hook_id==4)')
     assert save.read_bytes()==before
     lua.execute('assert(#ui.Equip:GetBindings()==1 and #ui.Unequip:GetBindings()==1 and #ui.preview:GetBindings()==1)')
     checks.append('invalid transient package lookup rejected; class outer used; AS Func=0 avoided; five bridges bind once')
-    lua.execute('manager.CharacterUIIsOpened=false;ticks(3);baseline();ticks(3);assert(unowned.IsEquipped and color.R==.1)')
+    lua.execute('manager.CharacterUIIsOpened=false;ticks(3);baseline();ticks(15);assert(unowned.IsEquipped and color.R==.1)')
     assert save.read_bytes()==before
     lua.execute('manager.CharacterUIIsOpened=true;ticks(3);baseline();map_post();ticks(3);assert(unowned.IsEquipped)')
     assert save.read_bytes()==before
-    lua.execute('baseline();begin_post({get=function() return character end});ticks(3);assert(unowned.IsEquipped)')
+    lua.execute("baseline();begin_log_count=#logs;begin_post({get=function() return character end});ticks(3)")
+    lua.execute("for i=begin_log_count+1,#logs do assert(not logs[i]:find('local restore requested after',1,true)) end")
+    lua.execute("manager.CheckedSlotIndex=1;click('load');assert(unowned.IsEquipped)")
     assert save.read_bytes()==before
-    checks.append('map/model hooks and late closed-screen cloud refresh restore local without replacing files')
+    checks.append('map hook and late closed-screen cloud refresh restore local; ordinary character BeginPlay does not create a restore lifecycle')
     # Missing unreflected activity/getter data must not reject a fully proven
     # actor/world/role association. Components are resolved via native engine API.
     lua.execute('''
@@ -99,7 +103,7 @@ with TemporaryDirectory(prefix='fd-auto-wardrobe-') as folder:
     assert save.read_bytes()==before
     checks.append('native component fallback without cached component; optional activity/avatar enum not required')
     # Local preset selection follows the original UI instead of a Mod shortcut.
-    lua.execute('manager.CheckedSlotIndex=2;allparts(function(p) p.IsEquipped=false;p.IsPreviewing=false end);poll();click("save")')
+    lua.execute('manager.CheckedSlotIndex=2;character.GetAddress=function() return 303 end;allparts(function(p) p.IsEquipped=false;p.IsPreviewing=false end);poll();click("save");assert(local_tips[#local_tips].message=="服装预设已保存（本地）")')
     assert json.loads(save.read_text(encoding='utf-8'))['roles']['role-id:1']['slots']['2']['parts']==[]
     lua.execute('owned.IsEquipped=true;poll();click("load");assert(not owned.IsEquipped and not unowned.IsEquipped)')
     lua.execute('manager.CheckedSlotIndex=1;click("load");assert(unowned.IsEquipped);ticks(3)')
@@ -108,7 +112,7 @@ with TemporaryDirectory(prefix='fd-auto-wardrobe-') as folder:
     assert data['1']['parts']==[{'type':2,'good':111},{'type':3,'good':222}]
     assert data['2']['parts']==[]
     assert data['3']['parts']==[{'type':2,'good':111}]
-    checks.append('three original UI manual slots independent of automatic current; empty and clothed presets restore')
+    checks.append('three original UI manual slots save immediately after model identity changes without waiting for background settling; empty and clothed presets restore')
     # Read an existing account preset without calling any writeback function.
     lua.execute('manager.CheckedSlotIndex=4;click("load");assert(owned.IsEquipped and not unowned.IsEquipped and color.R==.8);ticks(3)')
     data=json.loads(save.read_text(encoding='utf-8'))
@@ -128,6 +132,98 @@ with TemporaryDirectory(prefix='fd-auto-wardrobe-') as folder:
     # One startup poll initializes modules; the next three settle the model.
     lua2.execute('ticks(4);assert(unowned.IsEquipped and next(keys)==nil)')
     checks.append('fresh Mod session restores isolated current outfit automatically')
+    # The live VR manager inherits the desktop manager but intentionally keeps
+    # IsActived=false while CharacterUIIsOpened=true. All remaining identity,
+    # world, role and catalogue gates must still pass before local operations.
+    vr_scripts=Path(folder)/'vr-manager'/'Scripts'
+    shutil.copytree(scripts,vr_scripts,ignore=shutil.ignore_patterns('guard-*'))
+    vr_save=vr_scripts.parent/'outfits.json'
+    vr_seed=json.loads(save.read_text(encoding='utf-8'))
+    vr_seed['roles']['role-id:1']['current']={
+        'parts':[{'type':2,'good':111},{'type':3,'good':222,'stat':2}],
+        'colors':[],'flags':{}}
+    vr_save.write_text(json.dumps(vr_seed),encoding='utf-8')
+    vr=LuaRuntime(unpack_returned_tuples=True)
+    vr.globals().directory=str(vr_scripts)+'/'
+    vr.execute((ROOT/'lua-interface-fixture.lua').read_text(encoding='utf-8'))
+    vr.execute("""
+        manager.GetFullName=function() return 'A_VR_PreviewCharacterManager /Game/Core/Map/Room_SingleVRMain.Room_SingleVRMain:PersistentLevel.VRManager' end
+        manager.IsActived=false;manager.Character=nil;manager.CharacterUIIsOpened=true
+        manager.UsingRoleID=0;manager.SelectedRoleID=0;manager.ClothingList=array({})
+        manager.EquippedClothesColors=array({});manager.PreviewClothesColors=array({})
+        ui.Character=nil;ui.CurrentAvatarCharacter=0;ui.CurrRole=0;ui.visible=false;avatar.AvatarData.RoleId=1
+        room_active=true;vr_mode=true
+        plans={}
+        for index=0,2 do
+            plans[index]=obj('UI_CostumeButtonPlan_C','/Engine/Transient.Plan'..index,600+index)
+            plans[index].ClientIndex=index;plans[index].IsLocked=true;plans[index].IsChecked=index==0
+            plans[index].Data={SuitList=array({})}
+        end
+        ui.Plans=array({plans[0],plans[1],plans[2]})
+        local inherited_find=FindAllOf
+        FindAllOf=function(class)
+            if class=='A_PreviewCharacterManager' or class=='A_PreviewCharacterManager_C' then return {} end
+            if class=='A_VR_PreviewCharacterManager' or class=='A_VR_PreviewCharacterManager_C' then return {manager} end
+            return inherited_find(class)
+        end
+    """)
+    vr.execute((vr_scripts/'main.lua').read_text(encoding='utf-8'),name='@'+str(vr_scripts/'main.lua'))
+    vr.execute('ticks(5);assert(unowned.IsEquipped and unowned.Stat==2);assert(#ui.SavePreset:GetBindings()==0 and #ui.LoadPreset:GetBindings()==0);assert(#ui.Btn_Save.OnClicked:GetBindings()==1 and #ui.Btn_Reset.OnClicked:GetBindings()==1);assert(#ui.Equip:GetBindings()==1 and #ui.EventFullDressSelecterChange:GetBindings()==1);assert(not plans[0].IsLocked and not plans[1].IsLocked and not plans[2].IsLocked);assert((room_restore_calls or 0)==1)')
+    vr.execute("room_com.CurrentSuitID=111;custom.GetAddress=function() return 399 end;begin_post({get=function() return custom end});ticks(5);assert((room_restore_calls or 0)==1 and room_com.CurrentSuitID==111)")
+    vr.execute("""
+        ui.visible=true;manager.CheckedSlotIndex=0
+        for index=0,2 do plans[index].IsChecked=index==2 end
+        pending_capture={roles={{name='role-1',sequence='1',
+            original={parts={{good=111,type=2}},colors={},flags={}},
+            current={parts={{good=111,type=2},{good=222,type=3,stat=2}},colors={},flags={}}}}}
+        auto_event()
+        assert(unowned.IsEquipped and unowned.Stat==2)
+        click_vr('save')
+        assert(local_tips[#local_tips].message=='服装预设已保存（本地）')
+    """)
+    vr_data=json.loads(vr_save.read_text(encoding='utf-8'))
+    assert vr_data['roles']['role-id:1']['current']['parts']==[{'good':111,'type':2},{'good':222,'type':3,'stat':2}]
+    assert vr_data['roles']['role-id:1']['slots']['2']['parts']==[{'good':111,'type':2},{'good':222,'type':3,'stat':2}]
+    vr.execute("baseline();click_vr('load');assert(unowned.IsEquipped and unowned.Stat==2);assert(local_tips[#local_tips].message=='服装预设已读取（本地）');assert((room_restore_calls or 0)==2);assert(not plans[0].IsLocked and not plans[1].IsLocked and not plans[2].IsLocked)")
+    vr.execute("""
+        ui.visible=false
+        avatar.AvatarData.RoleId=2;avatar_ready();assert((room_restore_calls or 0)==3 and not unowned.IsEquipped)
+        baseline();avatar.AvatarData.RoleId=1;avatar_ready()
+        assert((room_restore_calls or 0)==4 and unowned.IsEquipped and unowned.Stat==2)
+        local new_com=obj('U_AC_Suit','/Game/Experiment.Room:PersistentLevel.Suit',704)
+        new_com.InitSuitCompleted=true;new_com.CurrentSuitID=111
+        local new_avatar=obj('AvatarPawn_Single_C','/Game/Experiment.Room:PersistentLevel.Avatar',703)
+        new_avatar.bAvatarHasInitialized=false;new_avatar.AvatarData={RoleId=1};new_avatar.AC_Suit=new_com
+        new_avatar.OnSetAvatarDataFinished=delegate()
+        new_avatar.OnAvatarInitialized=delegate()
+        new_avatar.EventOnFemaleChanged=delegate()
+        avatar=new_avatar;room_com=new_com;custom.PlayerAvatar=new_avatar;vr_room.PlayerAvatar=new_avatar
+        baseline();begin_post({get=function() return new_avatar end})
+        new_avatar.bAvatarHasInitialized=true;avatar_initialized(new_avatar)
+        assert((room_restore_calls or 0)==5 and unowned.IsEquipped and unowned.Stat==2)
+        local h_com=obj('U_AC_Suit','/Game/Experiment.Room:PersistentLevel.HSuit',714)
+        h_com.InitSuitCompleted=true;h_com.CurrentSuitID=111
+        local h_avatar=obj('AvatarPawn_Single_C','/Game/Experiment.Room:PersistentLevel.HAvatar',713)
+        h_avatar.bAvatarHasInitialized=false;h_avatar.AvatarData={RoleId=1};h_avatar.AC_Suit=h_com
+        -- The current experiment target exposes this field as a TrivialObject:
+        -- GetBindings is readable but Add is not callable. The other two
+        -- lifecycle delegates must still bind and drive restore.
+        h_avatar.OnSetAvatarDataFinished={GetBindings=function() return {} end,
+            Add=function() error('attempt to call a TrivialObject value (method Add)') end}
+        h_avatar.OnAvatarInitialized=delegate()
+        h_avatar.EventOnFemaleChanged=delegate()
+        custom.InHMode=true;custom.CurrentSelectFemaleData={Name='role-1'};custom.targetFemale=h_avatar;room_com=h_com
+        baseline();begin_post({get=function() return h_avatar end})
+        h_avatar.bAvatarHasInitialized=true;avatar_female_changed(h_avatar)
+        assert((room_restore_calls or 0)==6 and unowned.IsEquipped and unowned.Stat==2)
+    """)
+    vr_restart=LuaRuntime(unpack_returned_tuples=True)
+    vr_restart.globals().directory=str(vr_scripts)+'/'
+    vr_restart.execute((ROOT/'lua-interface-fixture.lua').read_text(encoding='utf-8'))
+    vr_restart.execute("manager.GetFullName=function() return 'A_VR_PreviewCharacterManager /Game/Core/Map/Room_SingleVRMain.Room_SingleVRMain:PersistentLevel.VRManager' end;manager.IsActived=false;manager.Character=nil;manager.CharacterUIIsOpened=false;manager.UsingRoleID=0;manager.SelectedRoleID=0;manager.ClothingList=array({});manager.EquippedClothesColors=array({});manager.PreviewClothesColors=array({});ui.Character=nil;ui.CurrentAvatarCharacter=0;ui.CurrRole=0;avatar.AvatarData.RoleId=1;room_active=true;vr_mode=true")
+    vr_restart.execute((vr_scripts/'main.lua').read_text(encoding='utf-8'),name='@'+str(vr_scripts/'main.lua'))
+    vr_restart.execute('ticks(5);assert(unowned.IsEquipped and unowned.Stat==2 and (room_restore_calls or 0)==1)')
+    checks.append('exact VR manager discovery binds native save/load and clothing events; all three slots work; initialized room and H-mode avatars restore after role return or experiment load')
     # Continue testing in the reloaded session.
     lua=lua2
     before=save.read_bytes();count=len(lua.globals().calls)
@@ -153,27 +249,79 @@ with TemporaryDirectory(prefix='fd-auto-wardrobe-') as folder:
     before=save.read_bytes()
     lua.execute('unowned.GoodID=222;baseline();manager.IsActived=false;manager.CharacterUIIsOpened=false;room_active=true;map_post();ticks(4);assert(room_restore_calls==1 and room_com.CurrentSuitID==222)')
     assert save.read_bytes()==before
-    lua.execute('room_com.CurrentSuitID=111;ticks(4);assert(room_restore_calls==2);avatar.GetAddress=function() return 333 end;ticks(4);assert(room_restore_calls==3)')
+    lua.execute('room_com.CurrentSuitID=111;ticks(4);assert(room_restore_calls==1);avatar.GetAddress=function() return 333 end;room_com.GetAddress=function() return 444 end;ticks(15);assert(room_restore_calls==2)')
+    lua.execute('''
+        local h_com=obj('U_AC_Suit','/Game/DesktopExperiment.Room:PersistentLevel.HSuit',814)
+        h_com.InitSuitCompleted=true;h_com.CurrentSuitID=111
+        local h_avatar=obj('AvatarPawn_Single_C','/Game/DesktopExperiment.Room:PersistentLevel.HAvatar',813)
+        h_avatar.bAvatarHasInitialized=false;h_avatar.AvatarData={RoleId=1};h_avatar.AC_Suit=h_com
+        h_avatar.OnSetAvatarDataFinished=delegate()
+        h_avatar.OnAvatarInitialized=delegate()
+        h_avatar.EventOnFemaleChanged=delegate()
+        custom.InHMode=true;custom.CurrentSelectFemaleData={Name='role-1'};custom.targetFemale=h_avatar;room_com=h_com
+        baseline();begin_post({get=function() return h_avatar end})
+        ticks(4)
+        assert(room_restore_calls==3 and unowned.IsEquipped)
+        local h2_com=obj('U_AC_Suit','/Game/DesktopExperiment.Room:PersistentLevel.HSuit2',816)
+        h2_com.InitSuitCompleted=true;h2_com.CurrentSuitID=111
+        local h2_avatar=obj('AvatarPawn_Single_C','/Game/DesktopExperiment.Room:PersistentLevel.HAvatar2',815)
+        h2_avatar.bAvatarHasInitialized=false;h2_avatar.AvatarData={RoleId=1};h2_avatar.AC_Suit=h2_com
+        h2_avatar.OnSetAvatarDataFinished=delegate()
+        h2_avatar.OnAvatarInitialized=delegate()
+        h2_avatar.EventOnFemaleChanged=delegate()
+        baseline();custom.targetFemale=h2_avatar;custom.CurrentSelectFemaleData={Name='role-1'}
+        -- The verified RoomManagerBase local action event marks formal H entry
+        -- after deployment selection. It must create a distinct restore
+        -- lifecycle even when the role index and source address match.
+        room_com=h2_com;custom.FemaleSelectIndex=0
+        local performer=obj('A_HPerformer','/Game/DesktopExperiment.Room:PersistentLevel.HPerformer',817)
+        performer.IsMyHPerformer=true;performer.EventOnPlaying=delegate()
+        local visible=obj('A_CharacterAlet','/Game/DesktopExperiment.Room:PersistentLevel.VisibleAlet',818)
+        visible.Character=1 -- CharacterToRoleID preserves this sparse account ID
+        visible.AC_Suit=h2_com
+        visible.GetClass=function()
+            local class=obj('Class','/Script/Angelscript.A_CharacterFemale',10818)
+            class.GetSuperStruct=function() return nil end
+            return class
+        end
+        local other=obj('A_CharacterGalatea','/Game/DesktopExperiment.Room:PersistentLevel.OtherFemale',819)
+        other.Character=7;other.AC_Suit=h2_com;other.GetClass=visible.GetClass
+        -- The direct first-female field must not override the selected second
+        -- participant. Its enum resolves another account role/profile.
+        performer.AnimInstanceList=array({other,visible});performer.FemaleAnimInstance=other
+        custom.FemaleSelectIndex=1;custom.HPerformer=nil
+        -- Runtime logs show EventOnPlaying can precede the reflected InHMode
+        -- publication. The exact local performer identity must still route the
+        -- original preset callback through its H-character branch temporarily.
+        custom.InHMode=false;expect_forced_h=true
+        local_action_changed(2);ticks(4)
+        -- The early local action marks the lifecycle but must not dress the
+        -- source actor that HPerformer is about to replace.
+        assert(room_restore_calls==3 and not unowned.IsEquipped)
+        begin_post({get=function() return performer end})
+        h_performer_playing(performer);ticks(4)
+        assert(room_restore_calls==4 and unowned.IsEquipped and custom.InHMode==false and custom.HPerformer==nil)
+        expect_forced_h=false
+        local_action_changed(0)
+        custom.InHMode=false;custom.CurrentSelectFemaleData=nil;custom.targetFemale=nil;custom.FemaleSelectIndex=0
+    ''')
     assert save.read_bytes()==before
     lua.execute('for _,tip in ipairs(preset_tips) do assert(tip.removed) end;assert(custom.LoadSuccTip==nil)')
-    checks.append('inactive preview manager: actual room avatar restore on scene/model recreation and late cloud reset; no save overwrite')
+    checks.append('Desktop room restores once; final experiment resolves its sparse role ID through the account catalogue, honors selected female over direct first participant, and restores original manager context without idle repeats')
     lua.execute('room_active=false;manager.IsActived=true;manager.CharacterUIIsOpened=true')
-    # Native arguments from the room's own UI bypass preview-manager events.
-    before=json.loads(save.read_text(encoding='utf-8'))
+    # A missed VR clothing delegate is recovered by the ten-second guard pass.
+    before=save.read_bytes()
     lua.execute("""
-        manager.IsActived=false;manager.CharacterUIIsOpened=false;room_active=true
+        manager.IsActived=false;manager.CharacterUIIsOpened=false;room_active=true;vr_mode=true
         custom.CustomWidget=obj('Widget','/Engine/Transient.RoomPanel',550)
         custom.CustomWidget.IsVisible=function() return true end
         pending_capture={roles={{name='role-1',sequence='1',
             original={parts={{good=111,type=2}},colors={},flags={}},
             current={parts={{good=222,type=3},{good=111,type=2}},colors={},flags={}}}}}
-        -- Room native captures are consumed by the bounded 2s background probe.
-        ticks(4)
+        ticks(10)
     """)
-    captured=json.loads(save.read_text(encoding='utf-8'))
-    assert captured['roles']['role-id:1']['current']['parts']==[{'good':111,'type':2},{'good':222,'type':3}]
-    assert captured['roles']['role-id:1']['original']==before['roles']['role-id:1']['original']
-    assert captured['roles']['role-id:1']['slots']==before['roles']['role-id:1']['slots']
+    recovered=json.loads(save.read_text(encoding='utf-8'))
+    assert recovered['roles']['role-id:1']['current']['parts']==[{'good':111,'type':2},{'good':222,'type':3}]
     fixed=save.read_bytes()
     lua.execute('ticks(5)');assert save.read_bytes()==fixed
     lua.execute("pending_capture.pid=999;pending_capture.roles[1].sequence='2';pending_capture.roles[1].current.parts={};ticks(3)")
@@ -181,7 +329,7 @@ with TemporaryDirectory(prefix='fd-auto-wardrobe-') as folder:
     lua.execute("pending_capture.pid=777;native_ready=false;ticks(2)");assert save.read_bytes()==fixed
     lua.execute("native_ready=true;pending_capture=nil;room_active=false;manager.IsActived=true;manager.CharacterUIIsOpened=true")
     before=save.read_bytes()
-    checks.append('native room UI autosave canonically sorted and persisted without preview events; slots/original kept; repeated, wrong-process and unguarded captures refused')
+    checks.append('missed VR clothing capture is consumed only by the ten-second recovery pass; stale PID, duplicate sequence and failed guard cannot overwrite local data')
     # Storage refuses corrupt data, failed flushes and original-archive overwrite.
     lua.globals().storage_path=str(scripts/'storage.lua');lua.globals().save_path=str(save)
     lua.execute(r'''
@@ -234,6 +382,34 @@ with TemporaryDirectory(prefix='fd-auto-wardrobe-') as folder:
     lua4.execute((rejected_scripts/'main.lua').read_text(encoding='utf-8'),name='@'+str(rejected_scripts/'main.lua'))
     lua4.execute('ticks(140);assert(#ui.SavePreset:GetBindings()==0 and #ui.LoadPreset:GetBindings()==0 and bridge_serial==328 and next(keys)==nil)')
     checks.append('missing engine prime refuses delegate Add; native guards remain; failed rooted objects capped at 128')
+    # Lost engine dispatch used to leave pending=true forever. Reproduce that
+    # failure without pretending to reproduce UE4SS's registry internals.
+    lua5=LuaRuntime(unpack_returned_tuples=True)
+    lua5.globals().directory=str(scripts)+'/'
+    lua5.execute((ROOT/'lua-interface-fixture.lua').read_text(encoding='utf-8'))
+    lua5.execute('''
+        local original_hook=RegisterHook
+        RegisterHook=function(...)
+            assert(not inside_game,'persistent hook registered during game callback')
+            return original_hook(...)
+        end
+        ExecuteInGameThread=function(f)
+            queued=function()
+                inside_game=true;local okay,problem=pcall(f);inside_game=false
+                assert(okay,problem)
+            end
+        end
+    ''')
+    lua5.execute((scripts/'main.lua').read_text(encoding='utf-8'),name='@'+str(scripts/'main.lua'))
+    lua5.execute('''
+        local lost=queued
+        assert(hook_id==4 and bridge_serial==200)
+        poll();local replacement=queued;assert(replacement~=lost)
+        lost();assert(bridge_serial==200) -- expired closure cannot initialize/apply
+        replacement();assert(bridge_serial>200 and hook_id==4)
+        local applied=bridge_serial;lost();assert(bridge_serial==applied)
+    ''')
+    checks.append('persistent hooks registered before game work; lost dispatch recovers at existing ten-second interval; expired callback cannot replay mutations')
 result={'passed':True,'checks':checks,'game_controlled':False,'lua_json_io_real':True,
         'ue_reflection_simulated':True,'native_delegate_registration_and_dispatch_simulated':True,
         'original_account_preset_schema_simulated':True,'native_probe_simulated':True,

@@ -19,15 +19,16 @@ static void text_add(FDText *t,const char *fmt,...) {
 static char *text_finish(FDText *t) {if(!t->okay){free(t->data);return NULL;}return t->data;}
 static BOOL array_shape(const FDArray *a,int limit) {return a && a->num>=0 && a->num<=limit && a->max>=a->num && (!a->num || a->data);}
 static char *parts_json(const FDArray *a) {
-    if(!array_shape(a,17))return NULL;
+    if(!array_shape(a,19))return NULL;
     FDText t=text_new();text_add(&t,"[");uint32_t seen=0;unsigned emitted=0;
     for(int i=0;i<a->num;i++) {
-        const unsigned char *row=(const unsigned char*)a->data+i*12;int32_t id=(int32_t)word(row);unsigned type=row[4];
-        if(id<0 || type>16 || (seen&(1u<<type))){t.okay=FALSE;break;}seen|=1u<<type;
+        const unsigned char *row=(const unsigned char*)a->data+i*12;int32_t id=(int32_t)word(row);unsigned type=row[4],stat=word(row+8);
+        if(id<0 || type>18 || stat>2 || (seen&(1u<<type))){t.okay=FALSE;break;}seen|=1u<<type;
         /* The signed GetWornClothes emits ID=0 for absent parts, including
          * empty upper/lower slots with a full suit. Local JSON omits them. */
         if(!id)continue;
-        text_add(&t,"%s{\"good\":%d,\"type\":%u}",emitted++?",":"",id,type);
+        if(stat) text_add(&t,"%s{\"good\":%d,\"type\":%u,\"stat\":%u}",emitted++?",":"",id,type,stat);
+        else text_add(&t,"%s{\"good\":%d,\"type\":%u}",emitted++?",":"",id,type);
     }
     text_add(&t,"]");return text_finish(&t);
 }
@@ -38,13 +39,13 @@ static BOOL number_text(float f,char out[64]) {
     return TRUE;
 }
 static char *colors_json(const void *value) {
-    static const int map[17]={9,9,10,0,2,1,3,4,5,6,7,8,11,12,13,9,9};
+    static const int map[19]={9,9,10,0,2,1,3,4,5,6,7,8,11,12,13,9,9,14,15};
     const FDArray *rows=value;if(!array_shape(rows,256))return NULL;
     FDText t=text_new();text_add(&t,"[");
     for(int i=0;i<rows->num;i++) {
         const unsigned char *cell=(const unsigned char*)rows->data+i*56;unsigned kind=cell[0];
         const FDArray *indices=(const FDArray*)(cell+8),*colors=(const FDArray*)(cell+24),*rough=(const FDArray*)(cell+40);
-        if(kind>16 || !array_shape(indices,128) || !array_shape(colors,128) || !array_shape(rough,128) || colors->num<indices->num){t.okay=FALSE;break;}
+        if(kind>18 || !array_shape(indices,128) || !array_shape(colors,128) || !array_shape(rough,128) || colors->num<indices->num){t.okay=FALSE;break;}
         text_add(&t,"%s{\"part\":%d,\"values\":[",i?",":"",map[kind]);
         for(int j=0;j<indices->num;j++) {
             int32_t index=((int32_t*)indices->data)[j];float f[5];char s[5][64];
@@ -75,7 +76,7 @@ static char *profile_json(const char *parts,const char *colors,const char *flags
     if(!parts || !colors || !flags)return NULL;
     FDText t=text_new();text_add(&t,"{\"parts\":%s,\"colors\":%s,\"flags\":%s}",parts,colors,flags);return text_finish(&t);
 }
-typedef struct {char name[128];char *original,*parts,*colors,*flags;uint64_t sequence;} FDCapture;
+typedef struct {char name[128];char *original,*parts,*colors,*flags;uint64_t sequence,preset_sequence;int preset_slot;} FDCapture;
 static FDCapture g_captures[32];static unsigned g_captures_n;static uint64_t g_capture_sequence;
 static SRWLOCK g_capture_lock=SRWLOCK_INIT;
 static BOOL capture_name(const FDArray *name,char out[128]) {
@@ -114,6 +115,21 @@ static void capture_change(void *proxy,const FDArray *name,const void *value,BOO
     } else {free(data);free(flags);}
     ReleaseSRWLockExclusive(&g_capture_lock);
 }
+static void capture_preset(void *proxy,const FDArray *name,int slot,const FDArray *parts,const void *colors) {
+    if(slot<0 || slot>2 || !InterlockedCompareExchange(&g_ready,0,0)
+        || !InterlockedCompareExchange((volatile LONG*)&g_catalogue_ready,0,0) || !g_read_originals[0])return;
+    char ascii[128];if(!capture_name(name,ascii))return;
+    char *p=parts_json(parts),*c=colors_json(colors),*f=flags_json(colors);
+    if(!p || !c || !f){free(p);free(c);free(f);return;}
+    AcquireSRWLockExclusive(&g_capture_lock);
+    FDCapture *entry=capture_entry(proxy,name,ascii);
+    if(entry) {
+        free(entry->parts);free(entry->colors);free(entry->flags);
+        entry->parts=p;entry->colors=c;entry->flags=f;
+        entry->preset_slot=slot;entry->preset_sequence=entry->sequence=++g_capture_sequence;
+    } else {free(p);free(c);free(f);}
+    ReleaseSRWLockExclusive(&g_capture_lock);
+}
 static void write_captures(void) {
     AcquireSRWLockShared(&g_capture_lock);BOOL available=g_captures_n!=0;ReleaseSRWLockShared(&g_capture_lock);
     if(!available)return;
@@ -125,7 +141,7 @@ static void write_captures(void) {
     for(unsigned i=0;i<g_captures_n;i++) {
         FDCapture *e=&g_captures[i];char *current=profile_json(e->parts,e->colors,e->flags);
         if(!current){t.okay=FALSE;break;}
-        text_add(&t,"%s{\"name\":\"%s\",\"sequence\":\"%llu\",\"original\":%s,\"current\":%s}",i?",":"",e->name,(unsigned long long)e->sequence,e->original,current);free(current);
+        text_add(&t,"%s{\"name\":\"%s\",\"sequence\":\"%llu\",\"preset_sequence\":\"%llu\",\"preset_slot\":%d,\"original\":%s,\"current\":%s}",i?",":"",e->name,(unsigned long long)e->sequence,(unsigned long long)e->preset_sequence,e->preset_slot,e->original,current);free(current);
     }
     text_add(&t,"]}");ReleaseSRWLockShared(&g_capture_lock);
     char *data=text_finish(&t);if(!data)return;

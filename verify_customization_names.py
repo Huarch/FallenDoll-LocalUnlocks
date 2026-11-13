@@ -37,7 +37,7 @@ assert(ui.Button_PubicHairVisible.visibility==3 and ui.WG_Selecter_PubicHair.IsL
 controller=dofile(fd_current).open(log)
 controller.tick(false);assert(ui.Button_PubicHairVisible.visibility==3)
 controller.tick(true)
-assert(ui.Button_PubicHairVisible.visibility==0 and ui.Button_PubicHairVisibleTips.visibility==3)
+assert(ui.Button_PubicHairVisible.visibility==0 and ui.Button_PubicHairVisibleTips.visibility==2)
 assert(not ui.WG_Selecter_PubicHair.IsLock and ui.WG_Selecter_PubicHair.UnlockLevel==0)
 local enabled_notice=false
 for _,message in ipairs(logs) do
@@ -64,6 +64,23 @@ for i=1,20 do controller.tick(true) end;assert(#logs==3)
 role='';controller.tick(true);assert(ui.Button_PubicHairVisible.visibility==3)
 ''')
 checks.append('failed, empty or unknown name conversion never unlocks a guessed role; waiting messages deduplicated')
+lua.execute('''
+local original_find=StaticFindObject
+local unsafe_native_lookups=0
+StaticFindObject=function(path)
+ if path:find('KismetStringLibrary',1,true) then
+  unsafe_native_lookups=unsafe_native_lookups+1
+  error('unconverted userdata must never reach a native string comparison')
+ end
+ if original_find then return original_find(path) end
+end
+conversion_fails=true;controller.tick(true)
+conversion_fails=false;role='';controller.tick(true)
+assert(unsafe_native_lookups==0,'unsafe native FString fallback was used')
+assert(ui.Button_PubicHairVisible.visibility==3 and ui.WG_Selecter_PubicHair.IsLock)
+StaticFindObject=original_find
+''')
+checks.append('invalid or empty userdata conversion never invokes native FString comparison after settings refresh')
 lua.execute('''
 role='Talon';ui.shown=false;controller.tick(true);assert(ui.Button_PubicHairVisible.visibility==3)
 ui.shown=true;controller.tick(true);assert(ui.Button_PubicHairVisible.visibility==0)

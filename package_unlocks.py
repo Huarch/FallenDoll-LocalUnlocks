@@ -2,9 +2,9 @@
 from pathlib import Path
 import hashlib,json,struct,zipfile
 ROOT=Path(__file__).resolve().parent
-PAYLOAD=('Scripts/main.lua','Scripts/notifications.lua','Scripts/json.lua','Scripts/wardrobe.lua','Scripts/events.lua','Scripts/owned.lua','Scripts/controller.lua','Scripts/storage.lua','Scripts/overlay.lua','Scripts/arrays.lua','Scripts/object_cache.lua','Scripts/fd_clothing_guard_v05.dll','Scripts/poses.lua','Scripts/fd_pose_unlock_v04.dll','Scripts/appearance.lua','Scripts/customization.lua','Scripts/fd_appearance_local_v02.dll','LICENSE-MinHook.txt','LICENSE-json.txt')
+PAYLOAD=('Scripts/main.lua','Scripts/compatibility.lua','Scripts/catalogue.lua','Scripts/component_presets.lua','Scripts/notifications.lua','Scripts/json.lua','Scripts/wardrobe.lua','Scripts/dance.lua','Scripts/events.lua','Scripts/owned.lua','Scripts/controller.lua','Scripts/storage.lua','Scripts/overlay.lua','Scripts/arrays.lua','Scripts/object_cache.lua','Scripts/fd_clothing_guard_v05.dll','Scripts/poses.lua','Scripts/fd_pose_unlock_v04.dll','Scripts/appearance.lua','Scripts/customization.lua','Scripts/fd_appearance_local_v02.dll','LICENSE-MinHook.txt','LICENSE-json.txt')
 manifest=json.loads((ROOT/'package-manifest.json').read_text(encoding='utf-8'))
-PAYLOAD+=('Scripts/presets.lua','Scripts/tattoos.lua')
+PAYLOAD+=('Scripts/presets.lua','Scripts/tattoos.lua','Scripts/auto_mode.lua')
 manifest['payload']={name.replace('/','\\'):hashlib.sha256((ROOT/'fd_clothing_guard'/name).read_bytes()).hexdigest() for name in PAYLOAD}
 assert manifest['payload']['Scripts\\fd_clothing_guard_v05.dll']==json.loads((ROOT/'guard-build-manifest.json').read_text(encoding='utf-8'))['dll_sha256']
 assert manifest['payload']['Scripts\\fd_pose_unlock_v04.dll']==json.loads((ROOT/'build-manifest.json').read_text(encoding='utf-8'))['dll_sha256']
@@ -32,8 +32,8 @@ dlls={name:inspect_dll(ROOT/'fd_clothing_guard/Scripts'/name,exports) for name,e
     ('fd_clothing_guard_v05.dll',['fd_clothing_guard_probe','luaopen_fd_clothing_guard']),
     ('fd_pose_unlock_v04.dll',['fd_pose_unlock_probe','luaopen_fd_pose_unlock']),
     ('fd_appearance_local_v02.dll',['fd_appearance_local_probe','luaopen_fd_appearance_local']))}
-files=['README.md','REPOSITORY.md','requirements-dev.txt','docs/TECHNICAL_NOTES.md','Install-ClothingGuard.ps1','Uninstall-ClothingGuard.ps1','package-manifest.json','build-manifest.json','guard-build-manifest.json','startup-verification.json','verify_startup.py','offline-verification.json','verify_native.py','verify_startup_lua.py','startup-lua-verification.json','vendor-manifest.json','pose-catalogue.json','pose-verification.json','pose-interface-verification.json','local-verification.json','build.py','build_pose.py','package_unlocks.py','verify_pose.py','verify_pose_interface.py','verify_local.py','lua-interface-fixture.lua','generate_pose_catalogue.py','build_appearance.py','verify_appearance.py','verify_customization.py','appearance-build-manifest.json','appearance-verification.json','customization-verification.json']
-files+=['verify_performance.py','performance-verification.json']
+files=['README.md','REPOSITORY.md','requirements-dev.txt','docs/TECHNICAL_NOTES.md','Install-ClothingGuard.ps1','Uninstall-ClothingGuard.ps1','package-manifest.json','build-manifest.json','guard-build-manifest.json','startup-verification.json','verify_startup.py','offline-verification.json','verify_native.py','verify_startup_lua.py','startup-lua-verification.json','vendor-manifest.json','pose-catalogue.json','pose-verification.json','pose-interface-verification.json','local-verification.json','build.py','native_build_common.py','build_pose.py','package_unlocks.py','verify_pose.py','verify_pose_interface.py','verify_local.py','lua-interface-fixture.lua','generate_pose_catalogue.py','build_appearance.py','verify_appearance.py','verify_customization.py','appearance-build-manifest.json','appearance-verification.json','customization-verification.json']
+files+=['verify_dance.py','verify_performance.py','performance-verification.json']
 files+=['verify_tattoos.py','tattoo-verification.json']
 files+=['verify_customization_names.py','customization-name-verification.json','regression/customization-v086.lua']
 files+=['verify_notifications.py','notification-verification.json','verify_unlock_startup.py','unlock-startup-verification.json']

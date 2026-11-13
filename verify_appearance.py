@@ -79,6 +79,17 @@ checks.append('other roles and caller source buffers remain unchanged; engine al
 assert d.fd_app_test_load()==1
 d.fd_app_test_get(proxy,c.byref(name),c.byref(out));assert read(out)==local
 checks.append('file reload retains appearance independently of the game session')
+# The value schema is stable across game updates. Accept the old fixed-size
+# FDAPP001 file while writing schema-tagged FDAPP002 without a game digest.
+save=folder.parent/'appearance-local.bin'
+new_save=save.read_bytes();assert new_save[:8]==b'FDAPP002'
+assert new_save[8:73].rstrip(b'\0')==b'fd-local-appearance-v2'
+legacy=bytearray(new_save);legacy[:8]=b'FDAPP001';legacy[8:73]=b'previous-build'.ljust(65,b'\0')
+save.write_bytes(legacy);assert d.fd_app_test_load()==1
+d.fd_app_test_get(proxy,c.byref(name),c.byref(out));assert read(out)==local
+d.fd_app_test_set(proxy,c.byref(name),c.byref(source));assert save.read_bytes()[:8]==b'FDAPP002'
+checks.append('legacy appearance values survive a game update and migrate to the independent value schema')
+
 c.c_void_p.from_address(proxy+0x1e8).value=None
 d.fd_app_test_get(proxy,c.byref(name),c.byref(out));assert read(out)==real
 c.c_void_p.from_address(proxy+0x1e8).value=0x1234

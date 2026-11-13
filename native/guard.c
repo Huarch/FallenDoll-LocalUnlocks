@@ -2,13 +2,15 @@
  * Lua ABI, cache replacement, process attachment, or ownership writes. */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#include <bcrypt.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
 #include <wchar.h>
 #include "MinHook.h"
+
+const char *FDMinHookAllocatorMode(void);
+DWORD FDMinHookVirtualAlloc2Error(void);
 
 typedef struct { const char *name; uintptr_t rva; unsigned char original[32]; } GuardTargetSpec;
 #include "targets.generated.h"
@@ -22,7 +24,6 @@ static volatile LONG64 g_counts[4];
 static void *g_targets[4];
 static unsigned char g_patched[4][32];
 static char g_error[160] = "not_initialized";
-static char g_exe_hash[65] = "";
 static BOOL g_retry_allowed;
 static unsigned g_attempts;
 static ULONGLONG g_next_attempt;
@@ -72,37 +73,6 @@ static BOOL initialize_folder_and_pin(void) {
     return TRUE;
 }
 
-static BOOL sha256_file(const WCHAR *file, char output[65]) {
-    BCRYPT_ALG_HANDLE algorithm = NULL;
-    BCRYPT_HASH_HANDLE hash = NULL;
-    HANDLE input = INVALID_HANDLE_VALUE;
-    BYTE *object = NULL, *buffer = NULL, digest[32];
-    DWORD object_size, result_size, bytes;
-    BOOL okay = FALSE;
-    if (BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, NULL, 0) < 0) goto done;
-    if (BCryptGetProperty(algorithm, BCRYPT_OBJECT_LENGTH, (PUCHAR)&object_size, sizeof(object_size), &result_size, 0) < 0) goto done;
-    object = malloc(object_size); buffer = malloc(1024 * 1024);
-    if (!object || !buffer) goto done;
-    if (BCryptCreateHash(algorithm, &hash, object, object_size, NULL, 0, 0) < 0) goto done;
-    input = CreateFileW(file, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                       NULL, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
-    if (input == INVALID_HANDLE_VALUE) goto done;
-    for (;;) {
-        if (!ReadFile(input, buffer, 1024 * 1024, &bytes, NULL)) goto done;
-        if (!bytes) break;
-        if (BCryptHashData(hash, buffer, bytes, 0) < 0) goto done;
-    }
-    if (BCryptFinishHash(hash, digest, 32, 0) < 0) goto done;
-    for (unsigned i = 0; i < 32; ++i) snprintf(output + i * 2, 3, "%02x", digest[i]);
-    okay = TRUE;
-done:
-    if (input != INVALID_HANDLE_VALUE) CloseHandle(input);
-    if (hash) BCryptDestroyHash(hash);
-    if (algorithm) BCryptCloseAlgorithmProvider(algorithm, 0);
-    free(object); free(buffer);
-    return okay;
-}
-
 static BOOL readable_executable_range(void *address, SIZE_T size) {
     uintptr_t current = (uintptr_t)address, end = current + size;
     while (current < end) {
@@ -127,14 +97,33 @@ static void blocked(unsigned index) {
     }
 }
 /* Windows x64 callers own argument cleanup. The audited methods return void.
- * Equip/color capture validated arguments locally; no detour calls a writer. */
+ * Equip/color arguments are retained in memory for an explicit local preset
+ * save only; no detour calls a cloud writer or performs periodic disk I/O. */
 static BOOL read_nonce(char nonce[129]);
 #include "read_overlay.h"
 #include "capture_local.h"
-static void block_equip(void *proxy,const FDArray *name,const FDArray *parts) { blocked(0);capture_change(proxy,name,parts,FALSE); }
-static void block_color(void *proxy,const FDArray *name,const void *colors) { blocked(1);capture_change(proxy,name,colors,TRUE); }
-static void block_save(void) { blocked(2); }
+static void block_equip(void *proxy,const FDArray *name,const FDArray *parts) {
+    blocked(0);capture_change(proxy,name,parts,FALSE);
+}
+static void block_color(void *proxy,const FDArray *name,const void *colors) {
+    blocked(1);capture_change(proxy,name,colors,TRUE);
+}
+static void block_save(void *proxy,const FDArray *name,int slot,const FDArray *parts,const void *appearance,const void *colors) {
+    (void)appearance;
+    blocked(2);
+    /* The signed UI has already assembled the exact preset, including dress
+     * states. Keep those arguments locally while the cloud writer stays blocked. */
+    capture_preset(proxy,name,slot,parts,colors);
+}
 static void block_preset(void) { blocked(3); }
+static uint64_t g_last_capture_write;
+static void write_changed_capture(void) {
+    AcquireSRWLockShared(&g_capture_lock);
+    uint64_t sequence=g_capture_sequence;
+    ReleaseSRWLockShared(&g_capture_lock);
+    if(sequence<=g_last_capture_write)return;
+    write_captures();g_last_capture_write=sequence;
+}
 
 static BOOL install_targets(const unsigned char expected[4][32]) {
     g_retry_allowed=FALSE;++g_attempts;
@@ -205,8 +194,9 @@ static BOOL install_targets(const unsigned char expected[4][32]) {
     if (created != limit || status != MH_OK) {
         g_install_status=status;g_install_win32=GetLastError();
         char detail[240];
-        snprintf(detail,sizeof(detail),"INSTALL failure attempt=%u phase=%s index=%d status=%s win32=%lu",
-                 g_attempts,g_install_phase,g_install_index,MH_StatusToString(status),(unsigned long)g_install_win32);
+        snprintf(detail,sizeof(detail),"INSTALL failure attempt=%u phase=%s index=%d status=%s win32=%lu allocator=%s va2_win32=%lu",
+                 g_attempts,g_install_phase,g_install_index,MH_StatusToString(status),(unsigned long)g_install_win32,
+                 FDMinHookAllocatorMode(),(unsigned long)FDMinHookVirtualAlloc2Error());
         log_event(detail);
         /* Never retry over active patches. Confirm removal, allocator shutdown,
          * and all original bytes before considering transient retry. */
@@ -231,7 +221,10 @@ static BOOL install_targets(const unsigned char expected[4][32]) {
     strcpy(g_install_phase,"ready");g_install_index=-1;g_install_status=MH_OK;g_install_win32=0;
     strcpy(g_error, "");
     InterlockedExchange(&g_ready, 1);
-    log_event("READY four clothing writes blocked and three clothing reads overlaid; cache unchanged; runtime coverage unverified");
+    char ready[192];
+    snprintf(ready,sizeof(ready),"READY four clothing writes blocked and three clothing reads overlaid; allocator=%s; cache unchanged; runtime coverage unverified",
+             FDMinHookAllocatorMode());
+    log_event(ready);
     return TRUE;
 }
 
@@ -244,8 +237,6 @@ static void initialize_production(void) {
     if (!length || length >= 2048) { fail("exe_path_failed"); return; }
     WCHAR *name = wcsrchr(exe, L'\\');
     if (!name || _wcsicmp(name + 1, L"Paralogue-Win64-Shipping.exe")) { fail("wrong_executable_name"); return; }
-    if (!sha256_file(exe, g_exe_hash)) { fail("exe_hash_failed"); return; }
-    if (strcmp(g_exe_hash, FD_EXPECTED_EXE_SHA256)) { fail("unsupported_executable_sha256"); return; }
     BYTE *base = (BYTE *)GetModuleHandleW(NULL);
     g_base=(uintptr_t)base;
     IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)base;
@@ -303,14 +294,15 @@ static void write_status(void) {
     if (!GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user)) return;
     ULARGE_INTEGER creation; creation.LowPart = created.dwLowDateTime; creation.HighPart = created.dwHighDateTime;
     int length = snprintf(data, sizeof(data),
-        "{\"schema\":1,\"version\":\"0.5.0-startup-recovery-candidate\",\"nonce\":\"%s\",\"pid\":%lu,"
+        "{\"schema\":1,\"version\":\"0.6.0-interface-v2\",\"nonce\":\"%s\",\"pid\":%lu,"
         "\"process_created\":\"%llu\",\"ready\":%s,\"mode\":\"block_all_clothing_calls\","
-        "\"game_runtime_verified\":false,\"exe_sha256\":\"%s\",\"error\":\"%s\","
-        "\"retryable\":%s,\"install_attempts\":%u,\"install_phase\":\"%s\",\"install_index\":%d,\"install_status\":%d,\"install_win32\":%lu,"
+        "\"game_runtime_verified\":false,\"abi\":\"fd-local-native-v2\",\"error\":\"%s\","
+        "\"retryable\":%s,\"install_attempts\":%u,\"install_phase\":\"%s\",\"install_index\":%d,\"install_status\":%d,\"install_win32\":%lu,\"allocator\":\"%s\",\"virtualalloc2_win32\":%lu,"
         "\"overlay_nonce\":\"%s\",\"read_overlay_roles\":%u,\"reads\":{\"worn\":%lld,\"color\":%lld,\"owned\":%lld},\"blocked\":{\"ClothesEquip\":%lld,\"ClothesModifyColor\":%lld,\"ClothesSavePreset\":%lld,\"ClothesEquipPreset\":%lld}}\n",
         nonce, (unsigned long)GetCurrentProcessId(), (unsigned long long)creation.QuadPart,
-        InterlockedCompareExchange(&g_ready, 0, 0) ? "true" : "false", g_exe_hash, g_error,
+        InterlockedCompareExchange(&g_ready, 0, 0) ? "true" : "false", g_error,
         g_retry_allowed?"true":"false",g_attempts,g_install_phase,g_install_index,g_install_status,(unsigned long)g_install_win32,
+        FDMinHookAllocatorMode(),(unsigned long)FDMinHookVirtualAlloc2Error(),
         g_overlay_nonce,g_profiles_n,(long long)InterlockedCompareExchange64(&g_read_counts[0],0,0),
         (long long)InterlockedCompareExchange64(&g_read_counts[1],0,0),(long long)InterlockedCompareExchange64(&g_read_counts[2],0,0),
         (long long)InterlockedCompareExchange64(&g_counts[0], 0, 0),
@@ -332,7 +324,7 @@ static void write_status(void) {
 __declspec(dllexport) int luaopen_fd_clothing_guard(void *unused_lua_state) {
     (void)unused_lua_state;
     AcquireSRWLockExclusive(&g_state_lock);
-    initialize_production(); check_live_targets(); if(g_ready) {reload_overlay();write_captures();} write_status();
+    initialize_production(); check_live_targets(); if(g_ready) {reload_overlay();write_changed_capture();} write_status();
     ReleaseSRWLockExclusive(&g_state_lock);
     return 0;
 }
@@ -340,7 +332,7 @@ __declspec(dllexport) int luaopen_fd_clothing_guard(void *unused_lua_state) {
 __declspec(dllexport) int fd_clothing_guard_probe(void *unused_lua_state) {
     (void)unused_lua_state;
     AcquireSRWLockExclusive(&g_state_lock);
-    retry_clean_startup();check_live_targets(); if(g_ready) {reload_overlay();write_captures();} write_status();
+    retry_clean_startup();check_live_targets(); if(g_ready) {reload_overlay();write_changed_capture();} write_status();
     ReleaseSRWLockExclusive(&g_state_lock);
     return 0;
 }
@@ -352,7 +344,6 @@ __declspec(dllexport) int fd_guard_test_initialize(void **targets, const unsigne
     if (g_attempted) { ReleaseSRWLockExclusive(&g_state_lock); return 0; }
     g_attempted = 1;
     initialize_folder_and_pin();
-    strcpy(g_exe_hash, FD_EXPECTED_EXE_SHA256);
     for (unsigned i = 0; i < 4; ++i) g_targets[i] = targets[i];
     BOOL okay = install_targets(expected);
     write_status();
@@ -382,6 +373,7 @@ __declspec(dllexport) void fd_read_test_owned(void *proxy,FDArray *name,FDArray 
 __declspec(dllexport) void fd_read_test_disable(void) {g_ready=0;}
 __declspec(dllexport) void fd_capture_test_equip(void *proxy,FDArray *name,FDArray *parts) {block_equip(proxy,name,parts);}
 __declspec(dllexport) void fd_capture_test_color(void *proxy,FDArray *name,void *colors) {block_color(proxy,name,colors);}
+__declspec(dllexport) void fd_capture_test_save(void *proxy,FDArray *name,int slot,FDArray *parts,void *appearance,void *colors) {block_save(proxy,name,slot,parts,appearance,colors);}
 __declspec(dllexport) void fd_capture_test_flush(void) {write_captures();}
 #endif
 

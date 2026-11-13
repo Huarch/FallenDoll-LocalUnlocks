@@ -25,6 +25,10 @@ function M.open(storage,apply,log)
             local session=sessions[id]
             return session and session.token==token and session.phase=='active'
         end,
+        save_blocked=function(id,token)
+            local session=sessions[id]
+            return session and session.token==token and session.phase=='blocked'
+        end,
         capture=function(id,context,current)
             local session=sessions[id]
             if session and session.token==context.token and session.phase=='active' then
@@ -65,7 +69,14 @@ function M.open(storage,apply,log)
             if session.phase=='settling' then
                 if signature==session.sample then session.samples=session.samples+1
                 else session.sample=signature;session.samples=1 end
-                if session.samples<3 then
+                local saved=storage.get(context.key)
+                -- Lobby preview managers may exist for only one useful pass.
+                -- A role with both an immutable original archive and a current
+                -- local profile is already verified, so restore it on the first
+                -- valid model instead of waiting for three polling samples.
+                local early=saved~=nil and storage.original(context.key)~=nil
+                    and session.samples==1 and action=='lifecycle'
+                if not early and session.samples<3 then
                     if action then log('local operation waiting for role/model to settle') end
                     return
                 end
@@ -74,10 +85,16 @@ function M.open(storage,apply,log)
                     log('original-outfit archive unavailable; automatic overwrite paused role='..context.key)
                     return
                 end
-                local saved=storage.get(context.key)
                 if saved then
                     local okay,actual=pcall(apply,manager,saved)
                     if not okay then
+                        if early then
+                            -- The manager/model can still be constructing. Keep
+                            -- the session settling and retry at the normal third
+                            -- stable sample before treating this as a hard error.
+                            log('local restore waiting for ready model role='..context.key)
+                            return
+                        end
                         session.phase='blocked'
                         log('RESTORE FAILED role='..context.key..'; disk save preserved; autosave paused: '..tostring(actual))
                         return

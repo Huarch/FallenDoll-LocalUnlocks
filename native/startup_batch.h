@@ -8,6 +8,8 @@ static const char *g_install_phase="not_started";
 static int g_install_index=-1;
 static MH_STATUS g_install_status=MH_OK;
 static DWORD g_install_win32;
+const char *FDMinHookAllocatorMode(void);
+DWORD FDMinHookVirtualAlloc2Error(void);
 #if defined(FD_POSE_TEST_BUILD) || defined(FD_APPEARANCE_TEST_BUILD)
 static int g_test_fail_remaining=1;
 static BOOL g_test_dirty_rollback;
@@ -20,9 +22,10 @@ static void batch_begin(uintptr_t base) {
 }
 static void batch_diagnostic(MH_STATUS status) {
     g_install_status=status;g_install_win32=GetLastError();
-    char text[240];
-    snprintf(text,sizeof(text),"INSTALL failure attempt=%u phase=%s index=%d status=%s win32=%lu",
-        g_install_attempts,g_install_phase,g_install_index,MH_StatusToString(status),(unsigned long)g_install_win32);
+    char text[320];
+    snprintf(text,sizeof(text),"INSTALL failure attempt=%u phase=%s index=%d status=%s win32=%lu allocator=%s va2_win32=%lu",
+        g_install_attempts,g_install_phase,g_install_index,MH_StatusToString(status),(unsigned long)g_install_win32,
+        FDMinHookAllocatorMode(),(unsigned long)FDMinHookVirtualAlloc2Error());
     log_event(text);
 }
 static BOOL batch_failure(const PoseSpec *specs,unsigned spec_count,void **targets,
@@ -59,6 +62,9 @@ static BOOL batch_failure(const PoseSpec *specs,unsigned spec_count,void **targe
 static void batch_ready(void) {
     g_retry_allowed=FALSE;g_install_phase="ready";g_install_index=-1;
     g_install_status=MH_OK;g_install_win32=0;
+    char text[160];
+    snprintf(text,sizeof(text),"INSTALL ready allocator=%s va2_win32=%lu",FDMinHookAllocatorMode(),(unsigned long)FDMinHookVirtualAlloc2Error());
+    log_event(text);
 }
 static BOOL batch_retry_due(void) {
     return g_retry_allowed && !InterlockedCompareExchange(&g_ready,0,0) && GetTickCount64()>=g_next_attempt;

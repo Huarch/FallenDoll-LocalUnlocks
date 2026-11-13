@@ -2,7 +2,6 @@
  * Lua ABI, cache replacement, process attachment, or ownership writes. */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#include <bcrypt.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -12,7 +11,6 @@
 
 typedef struct { const char *name; uintptr_t rva; unsigned char original[32]; } PoseSpec;
 #include "appearance-targets.generated.h"
-#define FD_EXPECTED_EXE_SHA256 "290760a7b8c57d4a841fb3484f3159aec8f3164cb9a797e185c60f851b51f57d"
 
 static HMODULE g_module;
 static WCHAR g_folder[2048];
@@ -23,7 +21,6 @@ static volatile LONG64 g_counts[10];
 static void *g_targets[2];
 static unsigned char g_patched[2][32];
 static char g_error[160] = "not_initialized";
-static char g_exe_hash[65] = "";
 
 static BOOL path_for(const WCHAR *name, WCHAR *result) {
     return swprintf(result, 2048, L"%ls\\%ls", g_folder, name) > 0;
@@ -62,21 +59,20 @@ static BOOL initialize_folder_and_pin(void) {
     return TRUE;
 }
 
-static BOOL sha256_file(const WCHAR *file,char output[65]);
 static BOOL readable_executable_range(void *address,SIZE_T size);
 typedef struct { void *data; int32_t num,max; } AppArray;
 typedef struct { AppArray parts[4]; } Appearance;
 typedef void (*AppearanceFn)(void *,const AppArray *,Appearance *);
 typedef void (*ResizeFn)(void **,int32_t,int32_t,uint64_t,uint32_t);
 static AppearanceFn g_original_get;
-static void *g_original_set;
 static ResizeFn g_resize;
 static SRWLOCK g_data_lock=SRWLOCK_INIT;
 static const WCHAR *kNames[]={L"Alet",L"Erika",L"Anya",L"Celia",L"Elizabeth",L"Juzi",L"Talon",L"Galatea",L"YanShi",L"ADA"};
 static const unsigned kSizes[]={8,2,20,8};
 #define APP_LIMIT 64
 typedef struct { uint32_t active,num[4]; unsigned char rows[4][APP_LIMIT*20]; } Snapshot;
-typedef struct { char magic[8],exe_hash[65]; unsigned char reserved[3]; uint32_t checksum; Snapshot roles[10]; } DiskState;
+typedef struct { char magic[8],compatibility[65]; unsigned char reserved[3]; uint32_t checksum; Snapshot roles[10]; } DiskState;
+static const char kDiskSchema[65]="fd-local-appearance-v2";
 static Snapshot g_local[10];
 static BOOL g_primary_valid;
 #ifdef FD_APPEARANCE_TEST_BUILD
@@ -127,13 +123,13 @@ static BOOL load_file(const WCHAR *name) {
     DiskState *disk=malloc(sizeof(*disk));if(!disk) {fclose(file);return FALSE;}
     BOOL okay=fread(disk,1,sizeof(*disk),file)==sizeof(*disk) && fgetc(file)==EOF;
     fclose(file);
-    if(okay)okay=!memcmp(disk->magic,"FDAPP001",8) && !memcmp(disk->exe_hash,FD_EXPECTED_EXE_SHA256,65) && disk->checksum==checksum(disk->roles,sizeof(disk->roles));
+    if(okay)okay=(!memcmp(disk->magic,"FDAPP001",8) || (!memcmp(disk->magic,"FDAPP002",8) && !memcmp(disk->compatibility,kDiskSchema,65))) && disk->checksum==checksum(disk->roles,sizeof(disk->roles));
     for(unsigned i=0;okay && i<10;i++)okay=valid_snapshot(&disk->roles[i]);
     if(okay)memcpy(g_local,disk->roles,sizeof(g_local));free(disk);return okay;
 }
 static BOOL save_file(void) {
     DiskState *disk=calloc(1,sizeof(*disk));if(!disk)return FALSE;
-    memcpy(disk->magic,"FDAPP001",8);memcpy(disk->exe_hash,FD_EXPECTED_EXE_SHA256,65);memcpy(disk->roles,g_local,sizeof(g_local));disk->checksum=checksum(disk->roles,sizeof(disk->roles));
+    memcpy(disk->magic,"FDAPP002",8);memcpy(disk->compatibility,kDiskSchema,65);memcpy(disk->roles,g_local,sizeof(g_local));disk->checksum=checksum(disk->roles,sizeof(disk->roles));
     WCHAR path[2048],temporary[2048],backup[2048];DWORD written;
     if(!g_folder[0] || !path_for(L"..\\appearance-local.bin",path) || !path_for(L"..\\appearance-local.bin.tmp",temporary) || !path_for(L"..\\appearance-local.bin.bak",backup)) {free(disk);return FALSE;}
     HANDLE file=CreateFileW(temporary,GENERIC_WRITE,0,NULL,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL);
@@ -193,7 +189,7 @@ static BOOL install_appearance(uintptr_t base) {
         status=MH_CreateHook(g_targets[created],detours[created],&originals[created]);if(status!=MH_OK)break;
     }
     if(created==2) {
-        g_original_set=originals[0];g_original_get=(AppearanceFn)originals[1];
+        g_original_get=(AppearanceFn)originals[1];
         g_install_phase="queue";
         for(unsigned i=0;i<2;i++) {g_install_index=(int)i;status=MH_QueueEnableHook(g_targets[i]);if(status!=MH_OK)break;}
         if(status==MH_OK) {
@@ -212,7 +208,6 @@ static void initialize_appearance(void) {
     if(!initialize_folder_and_pin()) {fail("appearance_module_path_failed");return;}
     WCHAR exe[2048]={0};DWORD n=GetModuleFileNameW(NULL,exe,2048);WCHAR *last=wcsrchr(exe,L'\\');
     if(!n || n>=2048 || !last || _wcsicmp(last+1,L"Paralogue-Win64-Shipping.exe")) {fail("wrong_executable_name");return;}
-    if(!sha256_file(exe,g_exe_hash) || strcmp(g_exe_hash,FD_EXPECTED_EXE_SHA256)) {fail("unsupported_executable_sha256");return;}
     if((g_primary_valid=load_file(L"..\\appearance-local.bin")))log_event("Loaded local appearance values");
     else if(load_file(L"..\\appearance-local.bin.bak"))log_event("Recovered local appearance backup");
     install_appearance((uintptr_t)GetModuleHandleW(NULL));
@@ -228,7 +223,7 @@ static void appearance_status(void) {
     for(size_t i=0;i<n;i++)if(!((nonce[i]>='0' && nonce[i]<='9') || (nonce[i]>='a' && nonce[i]<='z') || (nonce[i]>='A' && nonce[i]<='Z') || nonce[i]=='-' || nonce[i]=='_'))return;
     nonce[n]=0;FILETIME created,exited,kernel,user;if(!GetProcessTimes(GetCurrentProcess(),&created,&exited,&kernel,&user))return;
     ULARGE_INTEGER creation;creation.LowPart=created.dwLowDateTime;creation.HighPart=created.dwHighDateTime;
-    int size=snprintf(data,sizeof(data),"{\"schema\":1,\"version\":\"0.2.0-startup-recovery-candidate\",\"nonce\":\"%s\",\"pid\":%lu,\"process_created\":\"%llu\",\"ready\":%s,\"exe_sha256\":\"%s\",\"error\":\"%s\",\"retryable\":%s,\"install_attempts\":%u,\"install_phase\":\"%s\",\"install_index\":%d,\"install_status\":%d,\"install_win32\":%lu,\"blocked_writes\":%lld,\"local_reads\":%lld,\"local_saves\":%lld,\"capture_errors\":%lld}\n",nonce,(unsigned long)GetCurrentProcessId(),(unsigned long long)creation.QuadPart,g_ready?"true":"false",g_exe_hash,g_error,g_retry_allowed?"true":"false",g_install_attempts,g_install_phase,g_install_index,(int)g_install_status,(unsigned long)g_install_win32,(long long)g_counts[0],(long long)g_counts[1],(long long)g_counts[2],(long long)g_counts[3]);
+    int size=snprintf(data,sizeof(data),"{\"schema\":1,\"version\":\"0.3.0-interface-v2\",\"nonce\":\"%s\",\"pid\":%lu,\"process_created\":\"%llu\",\"ready\":%s,\"abi\":\"fd-local-native-v2\",\"error\":\"%s\",\"retryable\":%s,\"install_attempts\":%u,\"install_phase\":\"%s\",\"install_index\":%d,\"install_status\":%d,\"install_win32\":%lu,\"blocked_writes\":%lld,\"local_reads\":%lld,\"local_saves\":%lld,\"capture_errors\":%lld}\n",nonce,(unsigned long)GetCurrentProcessId(),(unsigned long long)creation.QuadPart,g_ready?"true":"false",g_error,g_retry_allowed?"true":"false",g_install_attempts,g_install_phase,g_install_index,(int)g_install_status,(unsigned long)g_install_win32,(long long)g_counts[0],(long long)g_counts[1],(long long)g_counts[2],(long long)g_counts[3]);
     if(size<=0 || size>=(int)sizeof(data) || !path_for(L"appearance-response.json",path) || !path_for(L"appearance-response.json.tmp",temporary))return;
     HANDLE out=CreateFileW(temporary,GENERIC_WRITE,0,NULL,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL);if(out==INVALID_HANDLE_VALUE)return;
     BOOL okay=WriteFile(out,data,(DWORD)size,&written,NULL) && written==(DWORD)size;CloseHandle(out);
@@ -261,37 +256,6 @@ __declspec(dllexport) int fd_app_test_phase(void) {return !strcmp(g_install_phas
 
 __declspec(dllexport) int fd_app_test_shutdown(void) {g_ready=0;g_retry_allowed=FALSE;return MH_Uninitialize();}
 #endif
-
-static BOOL sha256_file(const WCHAR *file, char output[65]) {
-    BCRYPT_ALG_HANDLE algorithm = NULL;
-    BCRYPT_HASH_HANDLE hash = NULL;
-    HANDLE input = INVALID_HANDLE_VALUE;
-    BYTE *object = NULL, *buffer = NULL, digest[32];
-    DWORD object_size, result_size, bytes;
-    BOOL okay = FALSE;
-    if (BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, NULL, 0) < 0) goto done;
-    if (BCryptGetProperty(algorithm, BCRYPT_OBJECT_LENGTH, (PUCHAR)&object_size, sizeof(object_size), &result_size, 0) < 0) goto done;
-    object = malloc(object_size); buffer = malloc(1024 * 1024);
-    if (!object || !buffer) goto done;
-    if (BCryptCreateHash(algorithm, &hash, object, object_size, NULL, 0, 0) < 0) goto done;
-    input = CreateFileW(file, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                       NULL, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
-    if (input == INVALID_HANDLE_VALUE) goto done;
-    for (;;) {
-        if (!ReadFile(input, buffer, 1024 * 1024, &bytes, NULL)) goto done;
-        if (!bytes) break;
-        if (BCryptHashData(hash, buffer, bytes, 0) < 0) goto done;
-    }
-    if (BCryptFinishHash(hash, digest, 32, 0) < 0) goto done;
-    for (unsigned i = 0; i < 32; ++i) snprintf(output + i * 2, 3, "%02x", digest[i]);
-    okay = TRUE;
-done:
-    if (input != INVALID_HANDLE_VALUE) CloseHandle(input);
-    if (hash) BCryptDestroyHash(hash);
-    if (algorithm) BCryptCloseAlgorithmProvider(algorithm, 0);
-    free(object); free(buffer);
-    return okay;
-}
 
 static BOOL readable_executable_range(void *address, SIZE_T size) {
     uintptr_t current = (uintptr_t)address, end = current + size;

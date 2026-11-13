@@ -84,7 +84,7 @@ def original_owned(proxy,out):
 @Client
 def original_client(proxy,frame,out):fill(c.cast(out,c.POINTER(Array)).contents,[])
 @Learn
-def original_learn(proxy,id,cost):calls.append(('learn',id,cost))
+def original_learn(proxy,player_id,card_id):calls.append(('learn',player_id,card_id))
 @Read
 def original_read(proxy,id):calls.append(('read',id));return 17
 @Keys
@@ -125,6 +125,13 @@ d.fd_pose_test_configure_roles.argtypes=[c.c_void_p]*6
 def configure():
     d.fd_pose_test_configure(*[c.cast(f,c.c_void_p) for f in (original_owned,original_client,original_learn,original_read,original_keys,resize,free)])
     d.fd_pose_test_configure_roles(*[c.cast(f,c.c_void_p) for f in (original_roles,premium,claim,females,destroy,copy)])
+    # Synthetic IDs are fixture input; production now requires the live table.
+    fixture_ids=json.loads((ROOT/'pose-catalogue.json').read_text(encoding='utf-8'))['local_card_ids']
+    nonce=b'offline-pose-handler-catalogue'
+    (folder/'pose-request.txt').write_bytes(nonce)
+    (folder/'pose-catalogue.bin').write_bytes(b'FDPCAT01'+struct.pack('<I',len(nonce))+nonce+struct.pack('<I',len(fixture_ids))+struct.pack('<'+'i'*len(fixture_ids),*fixture_ids))
+    d.fd_pose_test_catalogue_folder.argtypes=[c.c_wchar_p]
+    assert d.fd_pose_test_catalogue_folder(str(folder))==1
 configure()
 for name in ('owned','roles'):
     f=getattr(d,'fd_pose_test_'+name);f.argtypes=[c.c_void_p,c.c_void_p];f.restype=c.c_void_p
@@ -152,10 +159,10 @@ checks.append('604 valid card IDs supplement real result copies; unknown genuine
 for a in (out.all,out.owned,out.unread):release(a)
 d.fd_pose_test_client(proxy,None,c.byref(client));assert values(client)==ids;release(client)
 checks.append('empty local-client getter result fills only after a real inventory result; no cache writes')
-d.fd_pose_test_learn(proxy,3,30);assert not calls and d.fd_pose_test_count(2)==1
+d.fd_pose_test_learn(proxy,424242,3);assert not calls and d.fd_pose_test_count(2)==1
 assert d.fd_pose_test_read(proxy,3)==55 and not calls and d.fd_pose_test_count(3)==1
 checks.append('virtual research and mark-read calls blocked before any original request; native return value maintained')
-d.fd_pose_test_learn(proxy,1,5);d.fd_pose_test_learn(proxy,2,5);d.fd_pose_test_learn(proxy,99999,5)
+d.fd_pose_test_learn(proxy,424242,1);d.fd_pose_test_learn(proxy,424242,2);d.fd_pose_test_learn(proxy,424242,99999)
 assert d.fd_pose_test_read(proxy,1)==17 and len(calls)==4
 checks.append('genuine owned/learned cards and unrelated IDs retain original calls and arguments')
 d.fd_pose_test_ready(0);assert d.fd_pose_test_read(proxy,3)==55

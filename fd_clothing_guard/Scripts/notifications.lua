@@ -36,14 +36,72 @@ function M.open(log)
         problem=tostring(problem)
         if problem~=last_problem then last_problem=problem;log('notification waiting: '..problem) end
     end
+    local function native_tip(message)
+        -- New builds removed the old TopTips asset. Attach native UMG controls
+        -- to this verified wardrobe's existing canvas; no guessed asset path.
+        local host=read(context,'WidgetCharacter')
+        if not valid(host) then host=read(context,'NewWidget') end
+        local tree=valid(host) and read(host,'WidgetTree')
+        local canvas=valid(tree) and read(tree,'RootWidget')
+        local canvas_class=StaticFindObject('/Script/UMG.CanvasPanel')
+        assert(valid(canvas) and valid(canvas_class) and canvas:IsA(canvas_class),
+            'wardrobe notification canvas unavailable')
+        local border_class=StaticFindObject('/Script/UMG.Border')
+        local text_class=StaticFindObject('/Script/UMG.TextBlock')
+        assert(valid(border_class) and valid(text_class),'native notification classes unavailable')
+        local border=StaticConstructObject(border_class,tree)
+        assert(valid(border),'native notification border unavailable')
+        local okay,problem=pcall(function()
+            local slot=canvas:AddChildToCanvas(border)
+            assert(valid(slot),'native notification slot unavailable')
+            local text=StaticConstructObject(text_class,tree)
+            assert(valid(text),'native notification text unavailable')
+            border:SetContent(text)
+            text:SetText(FText(message))
+            local font=text.Font;font.Size=20;text:SetFont(font)
+            local color=text.ColorAndOpacity
+            color.SpecifiedColor.R=1;color.SpecifiedColor.G=1;color.SpecifiedColor.B=1;color.SpecifiedColor.A=1
+            text:SetColorAndOpacity(color)
+            local brush=border.BrushColor;brush.R=0.025;brush.G=0.025;brush.B=0.025;brush.A=0.94
+            border:SetBrushColor(brush)
+            local padding=border.Padding
+            padding.Left=20;padding.Right=20;padding.Top=10;padding.Bottom=10
+            border:SetPadding(padding)
+            local layout=slot.LayoutData
+            layout.Anchors.Minimum.X=0.5;layout.Anchors.Minimum.Y=0
+            layout.Anchors.Maximum.X=0.5;layout.Anchors.Maximum.Y=0
+            slot:SetAnchors(layout.Anchors)
+            layout.Alignment.X=0.5;layout.Alignment.Y=0;slot:SetAlignment(layout.Alignment)
+            -- Reuse a reflected Vector2D rather than constructing a guessed
+            -- script struct when passing a native UFunction parameter.
+            local position=slot:GetPosition();position.X=0;position.Y=45;slot:SetPosition(position)
+            slot:SetAutoSize(true);slot:SetZOrder(10000)
+            border:SetVisibility(3) -- HitTestInvisible: never intercept input.
+            for i=#tips,1,-1 do
+                if tips[i].native then remove(tips[i].widget);table.remove(tips,i) end
+            end
+        end)
+        if not okay then remove(border);error(problem) end
+        return border
+    end
     local function show(message,seconds)
         if not valid(context) then return false end
         local tip
         local okay,problem=pcall(function()
             local world=context:GetWorld()
             assert(valid(world) and world:GetAddress()==world_address,'UI world changed')
-            local class=LoadAsset('/Game/Core/GUI/SelectMode/SelectMoodNew/UI_TopTips.UI_TopTips_C')
-            assert(valid(class),'TopTips Blueprint unavailable')
+            local modern=valid(read(context,'CostumeCom'))
+            local class=not modern and LoadAsset('/Game/Core/GUI/SelectMode/SelectMoodNew/UI_TopTips.UI_TopTips_C') or nil
+            if not valid(class) then
+                tip=native_tip(message)
+                tips[#tips+1]={widget=tip,world=world_address,expires=os.time()+seconds,native=true}
+                if type(ExecuteWithDelay)=='function' and type(ExecuteInGameThread)=='function' then
+                    pcall(ExecuteWithDelay,seconds*1000,function()
+                        pcall(ExecuteInGameThread,function() remove(tip) end)
+                    end)
+                end
+                return
+            end
             local library=StaticFindObject('/Script/UMG.Default__WidgetBlueprintLibrary')
             local create=StaticFindObject('/Script/UMG.WidgetBlueprintLibrary:Create')
             assert(valid(library) and valid(create),'native UMG widget factory unavailable')
@@ -61,6 +119,7 @@ function M.open(log)
         end)
         if not okay then remove(tip);report(problem);return false end
         last_problem=nil
+        log('local notification shown: '..message)
         return true
     end
     local function preset_notice(action,key,message)

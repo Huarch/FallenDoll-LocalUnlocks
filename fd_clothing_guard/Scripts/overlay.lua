@@ -5,7 +5,7 @@ function M.open(storage,json,publish,log,directory)
     local overrides,names,consumed={}, {}, {}
     local dirty,catalog_time,payload=true,nil,nil
     local ingested_nonce
-    local inverse={[0]=3,[1]=5,[2]=4,[3]=6,[4]=7,[5]=8,[6]=9,[7]=10,[8]=11,[9]=1,[10]=2,[11]=12,[12]=13,[13]=14}
+    local inverse={[0]=3,[1]=5,[2]=4,[3]=6,[4]=7,[5]=8,[6]=9,[7]=10,[8]=11,[9]=1,[10]=2,[11]=12,[12]=13,[13]=14,[14]=17,[15]=18}
     local function read(o,k) local ok,v=pcall(function() return o[k] end);if ok then return v end end
     local function text(v)
         if type(v)=='string' then return v end
@@ -13,7 +13,7 @@ function M.open(storage,json,publish,log,directory)
     end
     local function encode(name,p)
         assert(type(name)=='string' and #name>0 and #name<=256 and not name:find('\0',1,true))
-        assert(type(p.parts)=='table' and #p.parts<=17 and type(p.colors)=='table' and #p.colors<=256)
+        assert(type(p.parts)=='table' and #p.parts<=19 and type(p.colors)=='table' and #p.colors<=256)
         local mask,bits=0,0
         for i,k in ipairs({'ApplyColorToAll','ApplyGlossinessToAll','CustomClothColor'}) do
             local v=(p.flags or {})[k]
@@ -23,8 +23,10 @@ function M.open(storage,json,publish,log,directory)
         local seen={}
         for _,part in ipairs(p.parts) do
             assert(type(part.good)=='number' and part.good>0 and part.good<=2147483647 and part.good%1==0)
-            assert(type(part.type)=='number' and part.type>=0 and part.type<=16 and part.type%1==0 and not seen[part.type])
-            seen[part.type]=true;out[#out+1]=string.pack('<i4I4i4',part.good,part.type,0)
+            assert(type(part.type)=='number' and part.type>=0 and part.type<=18 and part.type%1==0 and not seen[part.type])
+            local stat=part.stat or 0
+            assert(type(stat)=='number' and stat>=0 and stat<=2 and stat%1==0)
+            seen[part.type]=true;out[#out+1]=string.pack('<i4I4i4',part.good,part.type,stat)
         end
         out[#out+1]=string.pack('<I4',#p.colors)
         for _,group in ipairs(p.colors) do
@@ -43,7 +45,7 @@ function M.open(storage,json,publish,log,directory)
     end
     local function refresh()
         local now=os.time()
-        if not catalog_time or now<catalog_time or now-catalog_time>=5 or not next(names) then
+        if not catalog_time or now<catalog_time or now-catalog_time>=30 or not next(names) then
         catalog_time=now
         local okay,proxies=pcall(FindAllOf,'RolesSystemProxy')
         if okay and proxies then for _,proxy in pairs(proxies) do
@@ -87,44 +89,61 @@ function M.open(storage,json,publish,log,directory)
         table.sort(copy.colors,function(a,b) return a.part<b.part end)
         return copy
     end
-    local function ingest(status)
-        if status.nonce==ingested_nonce then return end
-        ingested_nonce=status.nonce
-        local committed={}
+    local function read_captures(status)
         local file=io.open(directory..'wardrobe-capture.json','rb');if not file then return end
         local raw=file:read(2*1024*1024+1);file:close();if #raw>2*1024*1024 then return end
         local okay,data=pcall(json.decode,raw)
         if not okay or type(data)~='table' or data.schema~=1 or data.pid~=status.pid
             or data.process_created~=status.process_created or data.nonce~=status.nonce or type(data.roles)~='table' then return end
-        for _,entry in ipairs(data.roles) do
+        return data.roles
+    end
+    local function ingest(status,replacements)
+        if status.nonce==ingested_nonce then return end
+        ingested_nonce=status.nonce
+        local committed={}
+        local captures=read_captures(status)
+        if not captures then return end
+        for _,entry in ipairs(captures) do
             if type(entry)=='table' and type(entry.name)=='string' and type(entry.sequence)=='string' then
                 local seq=tonumber(entry.sequence)
                 local id
                 for role,name in pairs(names) do if name==entry.name then id=role;break end end
                 if id and seq and seq>0 and seq<=9007199254740991 and seq>(consumed[entry.name] or 0) then
                     local worked,current,original=pcall(function()
-                        local c,o=canonical(entry.current),canonical(entry.original)
+                        local replacement=replacements and replacements[entry.name]
+                        local c,o=canonical(replacement or entry.current),canonical(entry.original)
                         encode(entry.name,c);encode(entry.name,o);return c,o
                     end)
                     if worked then
                         local key='role-id:'..id
                         if not storage.get(key) and storage.get('role:'..entry.name) then key='role:'..entry.name end
-                        -- Mark before commits because the existing listener probes
-                        -- the native DLL again. Those nested probes must not replay.
                         consumed[entry.name]=seq
                         if storage.seed_original(key,original) and storage.put(key,current) then
                             committed[key]=current
-                            log('NATIVE CLOTHING EVENT -> LOCAL AUTO SAVED role='..key..' sequence='..entry.sequence)
-                        else consumed[entry.name]=nil;log('native local save failed; existing disk data kept') end
-                    else log('native clothing capture rejected; existing disk data kept: '..tostring(current)) end
+                        else consumed[entry.name]=nil;log('manual native capture save failed; existing disk data kept') end
+                    else log('manual native capture rejected; existing disk data kept: '..tostring(current)) end
                 end
             end
         end
         return committed
     end
-    return {refresh=refresh,ingest=ingest,override=function(key,profile) overrides[key]=profile;dirty=true end,
+    return {refresh=refresh,ingest=ingest,preset_capture=function(status,name,slot)
+            for _,entry in ipairs(read_captures(status) or {}) do
+                local sequence=tonumber(entry.preset_sequence)
+                if entry.name==name and entry.preset_slot==slot and sequence and sequence>0
+                    and sequence<=9007199254740991 and sequence==tonumber(entry.sequence) then
+                    local okay,profile=pcall(function()
+                        local current=canonical(entry.current);encode(name,current);return current
+                    end)
+                    if okay then return profile,sequence end
+                end
+            end
+        end,override=function(key,profile) overrides[key]=profile;dirty=true end,
         invalidate=function(catalog) dirty=true;if catalog then catalog_time=nil;names={} end end,
         name=function(id) return names[id] end,
+        id=function(name)
+            for id,value in pairs(names) do if value==name then return id end end
+        end,
         profile=function(id) local name=names[id];return storage.get('role-id:'..id) or (name and storage.get('role:'..name)) end}
 end
 return M

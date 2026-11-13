@@ -70,6 +70,7 @@ def run_case(name):
         assert list(counters)==[2]*5, 'preflight failure left a partial hook'
         return
     assert ready==1 and status['ready'] is True
+    assert status['allocator']=='virtualalloc2' and status['virtualalloc2_win32']==0,status
     for function in functions:function(*arguments)
     assert list(counters)==[1,1,1,1,2], 'targeted original code ran, or unrelated code was blocked'
     if name=='block_and_threads':
@@ -88,7 +89,13 @@ def run_case(name):
     from lupa import LuaRuntime
     lua=LuaRuntime(unpack_returned_tuples=True)
     callbacks=[];messages=[]
-    lua.globals().LoopAsync=lambda delay,fn:callbacks.append(fn)
+    lua.execute('mock_time=1790920800;os.time=function() return math.floor(mock_time) end')
+    def register_loop(delay,fn):
+        def callback():
+            lua.globals().mock_time += delay/1000
+            return fn()
+        callbacks.append(callback)
+    lua.globals().LoopAsync=register_loop
     lua.globals().print=lambda text:messages.append(text)
     lua.execute('Key={F7=7,F8=8,F9=9,F11=11};RegisterKeyBind=function() end;ExecuteInGameThread=function(f) f() end')
     if name=='lua_stale_status':

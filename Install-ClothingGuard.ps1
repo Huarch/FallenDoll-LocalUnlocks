@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [string]$GameRoot = 'D:\SteamLibrary\steamapps\common\Operation Lovecraft Fallen Doll Playtest',
     [switch]$StageForNextLaunch,
@@ -25,7 +25,7 @@ if ((Get-FileHash -LiteralPath $pak02 -Algorithm SHA256).Hash.ToLowerInvariant()
 if (Test-Path -LiteralPath (Join-Path $root 'Paralogue\Content\Paks\zzzzFDLocalWardrobe_100_P.pak')) {
     throw 'Remove the withdrawn signature-invalid wardrobe PAK first; nothing installed.'
 }
-$payload = @('Scripts\main.lua','Scripts\notifications.lua','Scripts\json.lua','Scripts\wardrobe.lua','Scripts\events.lua','Scripts\owned.lua','Scripts\controller.lua','Scripts\storage.lua','Scripts\overlay.lua','Scripts\arrays.lua','Scripts\object_cache.lua','Scripts\presets.lua','Scripts\fd_clothing_guard_v05.dll','Scripts\poses.lua','Scripts\fd_pose_unlock_v04.dll','Scripts\appearance.lua','Scripts\customization.lua','Scripts\tattoos.lua','Scripts\fd_appearance_local_v02.dll','LICENSE-MinHook.txt','LICENSE-json.txt')
+$payload = @('Scripts\main.lua','Scripts\compatibility.lua','Scripts\catalogue.lua','Scripts\component_presets.lua','Scripts\notifications.lua','Scripts\json.lua','Scripts\wardrobe.lua','Scripts\dance.lua','Scripts\events.lua','Scripts\owned.lua','Scripts\controller.lua','Scripts\storage.lua','Scripts\overlay.lua','Scripts\arrays.lua','Scripts\object_cache.lua','Scripts\presets.lua','Scripts\fd_clothing_guard_v05.dll','Scripts\poses.lua','Scripts\fd_pose_unlock_v04.dll','Scripts\appearance.lua','Scripts\customization.lua','Scripts\tattoos.lua','Scripts\auto_mode.lua','Scripts\fd_appearance_local_v02.dll','LICENSE-MinHook.txt','LICENSE-json.txt')
 if (@($manifest.payload.PSObject.Properties).Count -ne $payload.Count) { throw 'Unexpected package payload.' }
 foreach ($relative in $payload) {
     $property = $manifest.payload.PSObject.Properties[$relative]

@@ -2,7 +2,6 @@
  * Lua ABI, cache replacement, process attachment, or ownership writes. */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#include <bcrypt.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -12,8 +11,6 @@
 
 typedef struct { const char *name; uintptr_t rva; unsigned char original[32]; } PoseSpec;
 #include "pose-targets.generated.h"
-#include "pose-catalogue.generated.h"
-#define FD_EXPECTED_EXE_SHA256 "290760a7b8c57d4a841fb3484f3159aec8f3164cb9a797e185c60f851b51f57d"
 
 static HMODULE g_module;
 static WCHAR g_folder[2048];
@@ -24,7 +21,6 @@ static volatile LONG64 g_counts[10];
 static void *g_targets[10];
 static unsigned char g_patched[10][32];
 static char g_error[160] = "not_initialized";
-static char g_exe_hash[65] = "";
 
 static BOOL path_for(const WCHAR *name, WCHAR *result) {
     return swprintf(result, 2048, L"%ls\\%ls", g_folder, name) > 0;
@@ -63,37 +59,6 @@ static BOOL initialize_folder_and_pin(void) {
     return TRUE;
 }
 
-static BOOL sha256_file(const WCHAR *file, char output[65]) {
-    BCRYPT_ALG_HANDLE algorithm = NULL;
-    BCRYPT_HASH_HANDLE hash = NULL;
-    HANDLE input = INVALID_HANDLE_VALUE;
-    BYTE *object = NULL, *buffer = NULL, digest[32];
-    DWORD object_size, result_size, bytes;
-    BOOL okay = FALSE;
-    if (BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, NULL, 0) < 0) goto done;
-    if (BCryptGetProperty(algorithm, BCRYPT_OBJECT_LENGTH, (PUCHAR)&object_size, sizeof(object_size), &result_size, 0) < 0) goto done;
-    object = malloc(object_size); buffer = malloc(1024 * 1024);
-    if (!object || !buffer) goto done;
-    if (BCryptCreateHash(algorithm, &hash, object, object_size, NULL, 0, 0) < 0) goto done;
-    input = CreateFileW(file, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                       NULL, OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, NULL);
-    if (input == INVALID_HANDLE_VALUE) goto done;
-    for (;;) {
-        if (!ReadFile(input, buffer, 1024 * 1024, &bytes, NULL)) goto done;
-        if (!bytes) break;
-        if (BCryptHashData(hash, buffer, bytes, 0) < 0) goto done;
-    }
-    if (BCryptFinishHash(hash, digest, 32, 0) < 0) goto done;
-    for (unsigned i = 0; i < 32; ++i) snprintf(output + i * 2, 3, "%02x", digest[i]);
-    okay = TRUE;
-done:
-    if (input != INVALID_HANDLE_VALUE) CloseHandle(input);
-    if (hash) BCryptDestroyHash(hash);
-    if (algorithm) BCryptCloseAlgorithmProvider(algorithm, 0);
-    free(object); free(buffer);
-    return okay;
-}
-
 static BOOL readable_executable_range(void *address, SIZE_T size) {
     uintptr_t current = (uintptr_t)address, end = current + size;
     while (current < end) {
@@ -110,6 +75,7 @@ static BOOL readable_executable_range(void *address, SIZE_T size) {
 }
 
 typedef struct { void *data; int32_t num,max; } PoseArray;
+static BOOL valid_array(const PoseArray *a);
 typedef void *(*OwnedFn)(void *,void *);
 typedef void (*ClientExecFn)(void *,void *,void *);
 typedef void (*LearnFn)(void *,int32_t,int32_t);
@@ -123,6 +89,10 @@ typedef void (*CopyFemalesFn)(void *,const void *,int32_t);
 typedef uint8_t (*PremiumFn)(void *,int32_t);
 typedef void (*ClaimFn)(void *,int32_t,int32_t,uint8_t,uint8_t);
 static void *g_originals[10];
+/* Observed from the real getter, before its return copy is augmented. The
+ * SDK playback module validates this UObject and its owning game instance
+ * before reading the original learned/usable-card array. */
+static void *volatile g_playback_card_proxy;
 static KeysFn g_keys;
 static ResizeFn g_resize;
 static FreeFn g_free;
@@ -153,16 +123,104 @@ static BOOL genuine_role_pass(void *proxy,int32_t role_id) {
     return real;
 }
 static FemalesFn g_females;
+/* Immutable role IDs from the existing native catalogue getter. The local
+ * response simulator uses this value cache; no actor lookup or polling. */
+static SRWLOCK g_playback_females_lock=SRWLOCK_INIT;
+static volatile LONG g_playback_females_count;
+static int32_t g_playback_females[64];
+static void remember_playback_females(const PoseArray *all) {
+    if(InterlockedCompareExchange(&g_playback_females_count,0,0)>0 ||
+       !valid_array(all) || all->num<1 || all->num>64)return;
+    int32_t ids[64];
+    for(int32_t i=0;i<all->num;i++) {
+        memcpy(&ids[i],(const unsigned char*)all->data+(size_t)i*40+24,4);
+        if(ids[i]<0 || ids[i]>255)return;
+        for(int32_t j=0;j<i;j++)if(ids[i]==ids[j])return;
+    }
+    AcquireSRWLockExclusive(&g_playback_females_lock);
+    if(!g_playback_females_count) {
+        memcpy(g_playback_females,ids,(size_t)all->num*4);
+        InterlockedExchange(&g_playback_females_count,all->num);
+    }
+    ReleaseSRWLockExclusive(&g_playback_females_lock);
+}
+__declspec(dllexport) int fd_pose_playback_females(int32_t *ids,uint32_t capacity) {
+    if(!ids || capacity<1 || capacity>64)return 0;
+    AcquireSRWLockShared(&g_playback_females_lock);
+    LONG count=g_playback_females_count;
+    if(count>0 && (uint32_t)count<=capacity)memcpy(ids,g_playback_females,(size_t)count*4);
+    else count=0;
+    ReleaseSRWLockShared(&g_playback_females_lock);
+    return (int)count;
+}
 static DestroyFemalesFn g_destroy_females;
 static CopyFemalesFn g_copy_females;
 #ifdef FD_POSE_TEST_BUILD
 static int g_test_fail_create=-1;
 #endif
 
+/* Published from the live resource table through the current request nonce.
+ * The first complete catalogue is immutable for the lifetime of this process.
+ * Hook hot paths use these value IDs only; they never discover game objects. */
+#define FD_CATALOGUE_LIMIT 100000u
+static int32_t *g_card_ids;
+static uint32_t g_card_count;
+static LONG g_catalogue_ready;
+static const char *g_catalogue_error="not_published";
+static BOOL pose_nonce(char nonce[129]);
+
+static BOOL catalogue_publish(const int32_t *ids,uint32_t count) {
+    if(!ids || !count || count>FD_CATALOGUE_LIMIT) {g_catalogue_error="invalid_catalogue_count";return FALSE;}
+    for(uint32_t i=0;i<count;i++)if(ids[i]<=0 || (i && ids[i]<=ids[i-1])) {g_catalogue_error="invalid_catalogue_ids";return FALSE;}
+    if(InterlockedCompareExchange(&g_catalogue_ready,0,0)) {
+        if(count!=g_card_count || memcmp(ids,g_card_ids,(size_t)count*sizeof(*ids))) {
+            g_catalogue_error="catalogue_changed_restart_required";return FALSE;
+        }
+        g_catalogue_error="";return TRUE;
+    }
+    int32_t *copy=malloc((size_t)count*sizeof(*copy));
+    if(!copy) {g_catalogue_error="catalogue_allocation_failed";return FALSE;}
+    memcpy(copy,ids,(size_t)count*sizeof(*copy));g_card_ids=copy;g_card_count=count;
+    g_catalogue_error="";InterlockedExchange(&g_catalogue_ready,1);
+    return TRUE;
+}
+
+static BOOL load_catalogue(void) {
+    char nonce[129];WCHAR path[2048];
+    if(!pose_nonce(nonce)) {g_catalogue_error="catalogue_request_missing";return FALSE;}
+    if(!path_for(L"pose-catalogue.bin",path)) {g_catalogue_error="catalogue_path_failed";return FALSE;}
+    FILE *file=_wfopen(path,L"rb");
+    if(!file) {g_catalogue_error="catalogue_payload_missing";return FALSE;}
+    unsigned char *bytes=NULL;BOOL okay=FALSE;
+    if(fseek(file,0,SEEK_END)) {g_catalogue_error="catalogue_seek_failed";goto done;}
+    long length=ftell(file);
+    if(length<20 || length>(long)(16u+128u+FD_CATALOGUE_LIMIT*4u) || fseek(file,0,SEEK_SET)) {g_catalogue_error="catalogue_size_invalid";goto done;}
+    bytes=malloc((size_t)length);
+    if(!bytes) {g_catalogue_error="catalogue_allocation_failed";goto done;}
+    if(fread(bytes,1,(size_t)length,file)!=(size_t)length || fgetc(file)!=EOF) {g_catalogue_error="catalogue_read_incomplete";goto done;}
+    if(memcmp(bytes,"FDPCAT01",8)) {g_catalogue_error="catalogue_schema_invalid";goto done;}
+    uint32_t nonce_length,count;
+    memcpy(&nonce_length,bytes+8,4);
+    if(nonce_length<8 || nonce_length>128 || (size_t)length<16u+nonce_length || strlen(nonce)!=nonce_length || memcmp(bytes+12,nonce,nonce_length)) {
+        g_catalogue_error="catalogue_nonce_mismatch";goto done;
+    }
+    memcpy(&count,bytes+12+nonce_length,4);
+    if(!count || count>FD_CATALOGUE_LIMIT || (size_t)length!=16u+nonce_length+(size_t)count*4u) {g_catalogue_error="catalogue_size_invalid";goto done;}
+    /* memcpy in the parser avoids requiring the nonce-dependent payload
+     * address to have native int32 alignment. The cache is malloc-aligned. */
+    int32_t *ids=malloc((size_t)count*sizeof(*ids));
+    if(!ids) {g_catalogue_error="catalogue_allocation_failed";goto done;}
+    memcpy(ids,bytes+16+nonce_length,(size_t)count*sizeof(*ids));
+    okay=catalogue_publish(ids,count);free(ids);
+done:
+    free(bytes);fclose(file);return okay;
+}
+
 static BOOL canonical(int32_t id) {
-    unsigned lo=0,hi=(unsigned)FD_CARD_COUNT;
-    while(lo<hi) { unsigned mid=lo+(hi-lo)/2; if(kCardIds[mid]<id)lo=mid+1;else hi=mid; }
-    return lo<FD_CARD_COUNT && kCardIds[lo]==id;
+    if(!InterlockedCompareExchange(&g_catalogue_ready,0,0))return FALSE;
+    uint32_t lo=0,hi=g_card_count;
+    while(lo<hi) {uint32_t mid=lo+(hi-lo)/2;if(g_card_ids[mid]<id)lo=mid+1;else hi=mid;}
+    return lo<g_card_count && g_card_ids[lo]==id;
 }
 static BOOL valid_array(const PoseArray *a) {
     return a && a->num>=0 && a->num<=100000 && a->max>=a->num && a->max<=100000 && (!a->num || a->data);
@@ -171,45 +229,69 @@ static BOOL contains(const PoseArray *a,int32_t id) {
     for(int32_t i=0;i<a->num;i++)if(((int32_t*)a->data)[i]==id)return TRUE;
     return FALSE;
 }
+static int compare_id(const void *left,const void *right) {
+    int32_t a=*(const int32_t*)left,b=*(const int32_t*)right;
+    return (a>b)-(a<b);
+}
 static BOOL augment(PoseArray *a) {
-    if(!valid_array(a) || !a->num || a->num>100000-(int32_t)FD_CARD_COUNT) return FALSE;
-    int32_t extra[FD_CARD_COUNT],n=0;
-    for(unsigned i=0;i<FD_CARD_COUNT;i++)if(!contains(a,kCardIds[i]))extra[n++]=kCardIds[i];
+    if(!InterlockedCompareExchange(&g_catalogue_ready,0,0) || !valid_array(a) || a->num>(int32_t)(FD_CATALOGUE_LIMIT-g_card_count))return FALSE;
+    int32_t *scratch=malloc(((size_t)a->num+g_card_count)*sizeof(*scratch));
+    if(!scratch)return FALSE;
+    if(a->num)memcpy(scratch,a->data,(size_t)a->num*sizeof(*scratch));
+    qsort(scratch,(size_t)a->num,sizeof(*scratch),compare_id);
+    int32_t *extra=scratch+a->num,n=0;
+    for(uint32_t i=0;i<g_card_count;i++)if(!bsearch(&g_card_ids[i],scratch,(size_t)a->num,sizeof(*scratch),compare_id))extra[n++]=g_card_ids[i];
     if(n) {
         int32_t old=a->num,next=old+n;
         g_resize(&a->data,a->max,next,4,4);
         memcpy((int32_t*)a->data+old,extra,(size_t)n*4);
         a->num=a->max=next;
     }
+    free(scratch);
     InterlockedExchange(&g_exposed,1);
     return TRUE;
 }
 static void *pose_owned(void *proxy,void *output) {
     void *result=((OwnedFn)g_originals[0])(proxy,output);
-    if(!InterlockedCompareExchange(&g_ready,0,0))return result;
+    InterlockedExchangePointer(&g_playback_card_proxy,proxy);
+    if(!InterlockedCompareExchange(&g_ready,0,0) || !InterlockedCompareExchange(&g_catalogue_ready,0,0))return result;
     PoseArray *all=output,*owned=(PoseArray*)((unsigned char*)output+0x60);
     /* Constructor is 128 bytes; LearnCards map [0x10,0x60) and NoReadCards
      * [0x70,0x80) must retain the engine's original constructor/destructor. */
-    if(!valid_array(all) || !valid_array(owned) || !all->num)return result;
+    if(!valid_array(all) || !valid_array(owned))return result;
     if(augment(all)) {
         /* A genuine empty owner list is valid after the real AllCards exists. */
         if(!owned->num) {
-            g_resize(&owned->data,owned->max,(int32_t)FD_CARD_COUNT,4,4);
-            memcpy(owned->data,kCardIds,sizeof(kCardIds));
-            owned->num=owned->max=(int32_t)FD_CARD_COUNT;
+            g_resize(&owned->data,owned->max,(int32_t)g_card_count,4,4);
+            memcpy(owned->data,g_card_ids,(size_t)g_card_count*sizeof(*g_card_ids));
+            owned->num=owned->max=(int32_t)g_card_count;
         } else augment(owned);
         InterlockedIncrement64(&g_counts[0]);
     }
     return result;
 }
+typedef struct {
+    uint32_t size,abi;
+    uintptr_t proxy,getter;
+    int32_t ready,canonical;
+} FDPlaybackSource;
+__declspec(dllexport) int fd_pose_playback_source(int32_t card_id,FDPlaybackSource *out) {
+    if(!out || out->size!=sizeof(*out))return 0;
+    out->abi=1;
+    out->proxy=(uintptr_t)InterlockedCompareExchangePointer(&g_playback_card_proxy,NULL,NULL);
+    out->getter=(uintptr_t)g_targets[0];
+    out->ready=InterlockedCompareExchange(&g_ready,0,0)!=0;
+    out->canonical=canonical(card_id);
+    return 1;
+}
 static void pose_client(void *proxy,void *frame,void *output) {
     /* Inline C++ getter: invoke the full FFrame exec first, preserving its ABI. */
     ((ClientExecFn)g_originals[1])(proxy,frame,output);
-    if(!InterlockedCompareExchange(&g_ready,0,0))return;
+    if(!InterlockedCompareExchange(&g_ready,0,0) || !InterlockedCompareExchange(&g_catalogue_ready,0,0))return;
     PoseArray *out=output;
     if(valid_array(out) && !out->num && InterlockedCompareExchange(&g_exposed,0,0)) {
-        g_resize(&out->data,out->max,(int32_t)FD_CARD_COUNT,4,4);
-        memcpy(out->data,kCardIds,sizeof(kCardIds));out->num=out->max=(int32_t)FD_CARD_COUNT;
+        g_resize(&out->data,out->max,(int32_t)g_card_count,4,4);
+        memcpy(out->data,g_card_ids,(size_t)g_card_count*sizeof(*g_card_ids));out->num=out->max=(int32_t)g_card_count;
         InterlockedIncrement64(&g_counts[1]);
     } else if(augment(out))InterlockedIncrement64(&g_counts[1]);
 }
@@ -220,13 +302,17 @@ static BOOL virtual_card(void *proxy,int32_t id) {
     /* Keys helper reads the authoritative source map, never the overlaid
      * GetPlayerOwnedCards result; learned and real owned cards both qualify. */
     g_keys((unsigned char*)proxy+0xa0,&original);
-    BOOL blocked=valid_array(&original) && original.num>0 && !contains(&original,id);
+    /* A published virtual card needs affirmative real ownership. A temporary
+     * empty or invalid source result must never authorize a cloud request. */
+    BOOL blocked=!valid_array(&original) || !contains(&original,id);
     if(original.data)g_free(original.data);
     return blocked;
 }
-static void pose_learn(void *proxy,int32_t id,int32_t cost) {
-    if(virtual_card(proxy,id)) {InterlockedIncrement64(&g_counts[2]);return;}
-    ((LearnFn)g_originals[2])(proxy,id,cost);
+static void pose_learn(void *proxy,int32_t player_id,int32_t card_id) {
+    /* Native ABI: (proxy, PlayerId, CardId). Only the card argument selects
+     * virtual ownership; genuine calls retain both submitted arguments. */
+    if(virtual_card(proxy,card_id)) {InterlockedIncrement64(&g_counts[2]);return;}
+    ((LearnFn)g_originals[2])(proxy,player_id,card_id);
 }
 static int32_t pose_read(void *proxy,int32_t id) {
     if(virtual_card(proxy,id)) {
@@ -239,6 +325,7 @@ static void *role_list(void *proxy,void *output) {
     void *result=((OwnedFn)g_originals[4])(proxy,output);
     if(!InterlockedCompareExchange(&g_ready,0,0))return result;
     PoseArray *out=output;const PoseArray *all=g_females(proxy);
+    remember_playback_females(all);
     if(!valid_array(out) || !out->num || !valid_array(all) || all->num!=10 || all->data==out->data)return result;
     uint32_t mask=0;
     for(int32_t i=0;i<all->num;i++) {
@@ -309,6 +396,8 @@ static const void *local_row(void *proxy) {
     return NULL;
 }
 static const void *role_current(void *proxy) {
+    if(proxy && g_females && InterlockedCompareExchange(&g_ready,0,0) &&
+       !InterlockedCompareExchange(&g_playback_females_count,0,0))remember_playback_females(g_females(proxy));
     const void *row=local_row(proxy);
     if(row) {InterlockedIncrement64(&g_counts[8]);return row;}
     return ((CurrentRoleFn)g_originals[8])(proxy);
@@ -411,7 +500,6 @@ static void initialize_pose(void) {
     if(!initialize_folder_and_pin()) {fail("pose_module_path_failed");return;}
     WCHAR exe[2048]={0};DWORD n=GetModuleFileNameW(NULL,exe,2048);WCHAR *last=wcsrchr(exe,L'\\');
     if(!n || n>=2048 || !last || _wcsicmp(last+1,L"Paralogue-Win64-Shipping.exe")) {fail("wrong_executable_name");return;}
-    if(!sha256_file(exe,g_exe_hash) || strcmp(g_exe_hash,FD_EXPECTED_EXE_SHA256)) {fail("unsupported_executable_sha256");return;}
     install_pose((uintptr_t)GetModuleHandleW(NULL));
 }
 static void check_pose(void) {
@@ -430,7 +518,7 @@ static void pose_status(void) {
     if(!g_folder[0] || !pose_nonce(nonce))return;
     FILETIME created,exited,kernel,user;if(!GetProcessTimes(GetCurrentProcess(),&created,&exited,&kernel,&user))return;
     ULARGE_INTEGER creation;creation.LowPart=created.dwLowDateTime;creation.HighPart=created.dwHighDateTime;
-    int n=snprintf(data,sizeof(data),"{\"schema\":1,\"version\":\"0.4.0-startup-recovery-candidate\",\"nonce\":\"%s\",\"pid\":%lu,\"process_created\":\"%llu\",\"ready\":%s,\"game_runtime_verified\":false,\"exe_sha256\":\"%s\",\"error\":\"%s\",\"retryable\":%s,\"install_attempts\":%u,\"install_phase\":\"%s\",\"install_index\":%d,\"install_status\":%d,\"install_win32\":%lu,\"catalogue_cards\":%u,\"owned_reads\":%lld,\"client_reads\":%lld,\"blocked_research\":%lld,\"blocked_virtual_read\":%lld,\"role_catalogue_count\":10,\"role_reads\":%lld,\"role_unlock_checks\":%lld,\"blocked_premium_rewards\":%lld,\"blocked_role_requests\":%lld,\"local_role_reads\":%lld,\"local_role_notifications\":%lld,\"local_control_role_id\":%d,\"role_set_entries\":%lld,\"role_set_forwarded\":%lld,\"role_set_unresolved\":%lld}\n",nonce,(unsigned long)GetCurrentProcessId(),(unsigned long long)creation.QuadPart,InterlockedCompareExchange(&g_ready,0,0)?"true":"false",g_exe_hash,g_error,g_retry_allowed?"true":"false",g_install_attempts,g_install_phase,g_install_index,(int)g_install_status,(unsigned long)g_install_win32,(unsigned)FD_CARD_COUNT,(long long)InterlockedCompareExchange64(&g_counts[0],0,0),(long long)InterlockedCompareExchange64(&g_counts[1],0,0),(long long)InterlockedCompareExchange64(&g_counts[2],0,0),(long long)InterlockedCompareExchange64(&g_counts[3],0,0),(long long)InterlockedCompareExchange64(&g_counts[4],0,0),(long long)InterlockedCompareExchange64(&g_counts[5],0,0),(long long)InterlockedCompareExchange64(&g_counts[6],0,0),(long long)InterlockedCompareExchange64(&g_counts[7],0,0),(long long)InterlockedCompareExchange64(&g_counts[8],0,0),(long long)InterlockedCompareExchange64(&g_counts[9],0,0),(int)g_local_role,(long long)InterlockedCompareExchange64(&g_role_set_entries,0,0),(long long)InterlockedCompareExchange64(&g_role_set_forwarded,0,0),(long long)InterlockedCompareExchange64(&g_role_set_unresolved,0,0));
+    int n=snprintf(data,sizeof(data),"{\"schema\":1,\"version\":\"0.5.1-runtime-catalogue\",\"nonce\":\"%s\",\"pid\":%lu,\"process_created\":\"%llu\",\"ready\":%s,\"game_runtime_verified\":false,\"abi\":\"fd-local-native-v2\",\"error\":\"%s\",\"retryable\":%s,\"install_attempts\":%u,\"install_phase\":\"%s\",\"install_index\":%d,\"install_status\":%d,\"install_win32\":%lu,\"catalogue_cards\":%u,\"catalogue_ready\":%s,\"catalogue_source\":\"runtime-data-table\",\"catalogue_error\":\"%s\",\"owned_reads\":%lld,\"client_reads\":%lld,\"blocked_research\":%lld,\"blocked_virtual_read\":%lld,\"role_catalogue_count\":10,\"role_reads\":%lld,\"role_unlock_checks\":%lld,\"blocked_premium_rewards\":%lld,\"blocked_role_requests\":%lld,\"local_role_reads\":%lld,\"local_role_notifications\":%lld,\"local_control_role_id\":%d,\"role_set_entries\":%lld,\"role_set_forwarded\":%lld,\"role_set_unresolved\":%lld}\n",nonce,(unsigned long)GetCurrentProcessId(),(unsigned long long)creation.QuadPart,InterlockedCompareExchange(&g_ready,0,0)?"true":"false",g_error,g_retry_allowed?"true":"false",g_install_attempts,g_install_phase,g_install_index,(int)g_install_status,(unsigned long)g_install_win32,(unsigned)g_card_count,InterlockedCompareExchange(&g_catalogue_ready,0,0)?"true":"false",g_catalogue_error,(long long)InterlockedCompareExchange64(&g_counts[0],0,0),(long long)InterlockedCompareExchange64(&g_counts[1],0,0),(long long)InterlockedCompareExchange64(&g_counts[2],0,0),(long long)InterlockedCompareExchange64(&g_counts[3],0,0),(long long)InterlockedCompareExchange64(&g_counts[4],0,0),(long long)InterlockedCompareExchange64(&g_counts[5],0,0),(long long)InterlockedCompareExchange64(&g_counts[6],0,0),(long long)InterlockedCompareExchange64(&g_counts[7],0,0),(long long)InterlockedCompareExchange64(&g_counts[8],0,0),(long long)InterlockedCompareExchange64(&g_counts[9],0,0),(int)g_local_role,(long long)InterlockedCompareExchange64(&g_role_set_entries,0,0),(long long)InterlockedCompareExchange64(&g_role_set_forwarded,0,0),(long long)InterlockedCompareExchange64(&g_role_set_unresolved,0,0));
     if(n<=0 || n>=(int)sizeof(data) || !path_for(L"pose-response.json",file) || !path_for(L"pose-response.json.tmp",temporary))return;
     HANDLE out=CreateFileW(temporary,GENERIC_WRITE,0,NULL,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL);if(out==INVALID_HANDLE_VALUE)return;
     BOOL okay=WriteFile(out,data,(DWORD)n,&written,NULL) && written==(DWORD)n;
@@ -438,19 +526,21 @@ static void pose_status(void) {
     if(okay)MoveFileExW(temporary,file,MOVEFILE_REPLACE_EXISTING);
 }
 __declspec(dllexport) int luaopen_fd_pose_unlock(void *lua) {
-    (void)lua;AcquireSRWLockExclusive(&g_state_lock);initialize_pose();pose_status();ReleaseSRWLockExclusive(&g_state_lock);return 0;
+    (void)lua;AcquireSRWLockExclusive(&g_state_lock);initialize_pose();if(InterlockedCompareExchange(&g_ready,0,0))load_catalogue();pose_status();ReleaseSRWLockExclusive(&g_state_lock);return 0;
 }
 __declspec(dllexport) int fd_pose_unlock_probe(void *lua) {
-    (void)lua;AcquireSRWLockExclusive(&g_state_lock);if(batch_retry_due())install_pose(g_install_base);check_pose();pose_status();ReleaseSRWLockExclusive(&g_state_lock);return 0;
+    (void)lua;AcquireSRWLockExclusive(&g_state_lock);if(batch_retry_due())install_pose(g_install_base);check_pose();if(InterlockedCompareExchange(&g_ready,0,0))load_catalogue();pose_status();ReleaseSRWLockExclusive(&g_state_lock);return 0;
 }
 #ifdef FD_POSE_TEST_BUILD
 __declspec(dllexport) void fd_pose_test_configure(void *owned,void *client,void *learn,void *read,void *keys,void *resize,void *release) {
+    InterlockedExchange(&g_catalogue_ready,0);free(g_card_ids);g_card_ids=NULL;g_card_count=0;g_catalogue_error="not_published";
     g_originals[0]=owned;g_originals[1]=client;g_originals[2]=learn;g_originals[3]=read;g_keys=(KeysFn)keys;g_resize=(ResizeFn)resize;g_free=(FreeFn)release;
     memset((void*)g_counts,0,sizeof(g_counts));g_exposed=0;g_roles_exposed=0;g_local_proxy=NULL;g_local_role=-1;g_real_pass_seen=g_real_pass_owned=0;g_real_pass_parent=NULL;g_role_set_entries=g_role_set_forwarded=g_role_set_unresolved=0;g_ready=1;
 }
+__declspec(dllexport) int fd_pose_test_catalogue_folder(const WCHAR *folder) {swprintf(g_folder,2048,L"%ls",folder);return load_catalogue();}
 __declspec(dllexport) void *fd_pose_test_owned(void *proxy,void *out) {return pose_owned(proxy,out);}
 __declspec(dllexport) void fd_pose_test_client(void *proxy,void *frame,void *out) {pose_client(proxy,frame,out);}
-__declspec(dllexport) void fd_pose_test_learn(void *proxy,int32_t id,int32_t cost) {pose_learn(proxy,id,cost);}
+__declspec(dllexport) void fd_pose_test_learn(void *proxy,int32_t player_id,int32_t card_id) {pose_learn(proxy,player_id,card_id);}
 __declspec(dllexport) int32_t fd_pose_test_read(void *proxy,int32_t id) {return pose_read(proxy,id);}
 __declspec(dllexport) void fd_pose_test_ready(int ready) {g_ready=ready;}
 __declspec(dllexport) uint64_t fd_pose_test_count(unsigned index) {return index<10?(uint64_t)g_counts[index]:0;}

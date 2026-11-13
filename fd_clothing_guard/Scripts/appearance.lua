@@ -1,6 +1,8 @@
 -- Native local result copies. No purchases, research, grants, or account writes.
 local M={}
 function M.open(directory,json,log,settings_discovery)
+    local compatible,compatibility_error=dofile(directory..'compatibility.lua').check('appearance')
+    if not compatible then log('APPEARANCE DISABLED: '..tostring(compatibility_error));return {tick=function() end,ready=function() return false end} end
     local identity,serial,last
     local function request(native)
         serial=(serial or 0)+1
@@ -18,18 +20,18 @@ function M.open(directory,json,log,settings_discovery)
         if #raw>16384 then return nil,'appearance native response oversized' end
         local decoded,status=pcall(json.decode,raw)
         if not decoded or type(status)~='table' or status.schema~=1 or status.nonce~=nonce
-            or type(status.ready)~='boolean' or status.version~='0.2.0-startup-recovery-candidate' or type(status.pid)~='number'
+            or type(status.ready)~='boolean' or status.version~='0.3.0-interface-v2' or status.abi~='fd-local-native-v2' or type(status.pid)~='number'
             or status.pid<1 or status.pid%1~=0
             or type(status.process_created)~='string' or not status.process_created:match('^%d+$') then return nil,'appearance native response invalid or stale' end
         if status.retryable==true then
-            if status.ready==true or status.exe_sha256~='290760a7b8c57d4a841fb3484f3159aec8f3164cb9a797e185c60f851b51f57d'
+            if status.ready==true or status.abi~='fd-local-native-v2'
                 or status.error~='appearance_hook_batch_rolled_back_retry_pending'
                 or type(status.install_attempts)~='number' or status.install_attempts<1 or status.install_attempts>=8 or status.install_attempts%1~=0 then
                 return nil,'appearance pending startup response invalid'
             end
         end
         if status.ready==true then
-            if status.exe_sha256~='290760a7b8c57d4a841fb3484f3159aec8f3164cb9a797e185c60f851b51f57d' then return nil,'appearance build mismatch' end
+            if status.abi~='fd-local-native-v2' then return nil,'appearance interface mismatch' end
             for _,key in ipairs({'blocked_writes','local_reads','local_saves','capture_errors'}) do
                 local n=status[key]
                 if type(n)~='number' or n<0 or n%1~=0 then return nil,'appearance counter invalid' end
@@ -64,7 +66,7 @@ function M.open(directory,json,log,settings_discovery)
     local polls=0
     return {ready=function() return ready end,invalidate=ui.invalidate,tick=function(force)
         polls=polls+1
-        if force or not ready or polls>=4 then
+        if force or not ready or polls>=10 then
             verify();polls=0
         end
         ui.tick(ready)

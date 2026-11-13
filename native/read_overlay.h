@@ -131,12 +131,12 @@ static void reload_overlay(void) {
         for(uint32_t j=0;j<i;j++) if(!wcscmp(p->name,parsed[j].name)) goto rejected;
         if(!take(&at,12,size)) goto rejected;
         p->mask=word(data+at-12);p->bits=word(data+at-8);p->parts_n=word(data+at-4);p->parts_at=at;
-        if(p->mask>7 || p->bits>7 || p->parts_n>17 || !take(&at,p->parts_n*12,size)) goto rejected;
+        if(p->mask>7 || p->bits>7 || p->parts_n>19 || !take(&at,p->parts_n*12,size)) goto rejected;
         uint32_t seen=0;
         for(uint32_t j=0;j<p->parts_n;j++) {
             const unsigned char *part=data+p->parts_at+j*12;
             uint32_t good=word(part),type=word(part+4);
-            if(!good || good>INT32_MAX || type>16 || word(part+8)!=0 || (seen&(1u<<type))) goto rejected;
+            if(!good || good>INT32_MAX || type>18 || word(part+8)>2 || (seen&(1u<<type))) goto rejected;
             seen|=1u<<type;
         }
         if(!take(&at,4,size)) goto rejected;p->colors_n=word(data+at-4);p->colors_at=at;
@@ -144,7 +144,7 @@ static void reload_overlay(void) {
         for(uint32_t j=0;j<p->colors_n;j++) {
             if(!take(&at,8,size)) goto rejected;
             uint32_t type=word(data+at-8),values=word(data+at-4);
-            if(type>16 || values>128 || !take(&at,values*24,size)) goto rejected;
+            if(type>18 || values>128 || !take(&at,values*24,size)) goto rejected;
             for(uint32_t k=0;k<values;k++) {
                 const unsigned char *v=data+at-values*24+k*24;
                 if(word(v)>1024) goto rejected;
