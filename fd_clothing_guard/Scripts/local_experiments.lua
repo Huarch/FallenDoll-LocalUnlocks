@@ -13,7 +13,7 @@ function M.open(directory,log)
     local raw=file and file:read(2048) or '';if file then file:close() end
     local pid,ready,message=raw:match('^FD_LOCAL_EXP_1 (%d+) ([01]) ([^\r\n]+)')
     if not pid or ready~='1' then log('local experiment playback disabled: '..tostring(message or 'fresh native status unavailable'));return false end
-    log('local experiment playback candidate initialized; owned experiments retain their original network path')
+    log('local experiment playback candidate initialized; temporary local stats; owned experiments retain their original network path')
     return true
 end
 return M

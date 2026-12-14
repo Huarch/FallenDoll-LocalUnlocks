@@ -1,59 +1,62 @@
 {
   "passed": true,
   "checks": [
-    "changed UI values and toggle dependencies repaired next tick; failed/stale appearance probe restores originals within four ticks; recovery immediate",
+    "changed UI values and toggle dependencies repaired next tick; failed/stale appearance probe restores originals within ten seconds; recovery immediate",
     "map lifecycle immediately refreshes role/object caches and performs a fresh clothing guard handshake",
     "nil and empty queries are cached; persistent actor queries refresh on lifecycle/invalid objects; newly attached settings menus invalidate discovery; errors remain retryable",
-    "50 nominal seconds: steady probes 220 -> 60, role copies 100 -> 10, object queries more than halved, unchanged UI setters 5300 -> 0",
-    "local wardrobe file save mechanics and pose/progression Lua handlers unchanged byte for byte; native cloud isolation and durable appearance saves verified separately"
+    "50 nominal seconds: recovery callbacks 100 -> 5; steady native probes 220 -> 10, role copies 100 -> at most 2, cached actor queries remain persistent, unchanged UI setters 5300 -> 0",
+    "local storage mechanics and pose/progression Lua handlers unchanged byte for byte; native cloud isolation and durable appearance saves verified separately"
   ],
-  "sample_ticks": 100,
+  "sample_ticks": {
+    "v087": 100,
+    "candidate": 5
+  },
   "nominal_seconds": 50,
   "samples": {
     "v087_hidden_settings": {
       "guard": 110,
       "find": 700,
-      "appearance": 100,
-      "opacity": 0,
-      "visibility": 0,
       "pose": 10,
+      "appearance": 100,
       "overlay_writes": 110,
-      "roles": 100
+      "roles": 100,
+      "opacity": 0,
+      "visibility": 0
     },
     "v087_visible_settings": {
       "guard": 110,
       "find": 700,
-      "appearance": 100,
-      "opacity": 1600,
-      "visibility": 3700,
       "pose": 10,
+      "appearance": 100,
       "overlay_writes": 110,
-      "roles": 100
+      "roles": 100,
+      "opacity": 1600,
+      "visibility": 3700
     },
     "candidate_hidden_settings": {
+      "appearance": 5,
+      "overlay_writes": 5,
       "opacity": 0,
-      "overlay_writes": 25,
-      "roles": 10,
-      "guard": 25,
+      "pose": 5,
+      "find": 1,
       "visibility": 0,
-      "find": 10,
-      "pose": 10,
-      "appearance": 25
+      "guard": 5,
+      "roles": 1
     },
     "candidate_visible_settings": {
+      "appearance": 5,
+      "overlay_writes": 5,
       "opacity": 0,
-      "overlay_writes": 25,
-      "roles": 10,
-      "guard": 25,
+      "pose": 5,
+      "find": 2,
       "visibility": 0,
-      "find": 10,
-      "pose": 10,
-      "appearance": 25
+      "guard": 5,
+      "roles": 2
     }
   },
   "game_controlled": false,
   "native_handshakes_simulated": true,
   "fps_or_frame_time_measured": false,
   "baseline": "v0.8.7",
-  "candidate": "v0.8.16"
+  "candidate": "v0.8.41"
 }

@@ -1,10 +1,21 @@
 {
-  "version": "0.8.6-startup-recovery-candidate",
-  "native": "0.4.0-startup-recovery-candidate",
+  "version": "0.5.1-runtime-catalogue",
+  "abi": "fd-local-native-v2",
+  "compiler": "C:\\Program Files\\LLVM\\bin\\clang-cl.exe",
   "runtime_verified": false,
-  "compiler": "C:\\Users\\zhifu\\scoop\\apps\\mingw-mstorsjo-llvm-ucrt\\current\\bin\\clang.EXE",
-  "dll_sha256": "8e26d0ff9b428af4bcfeca87f6b1235f310becb3078f70a19723ce309a02bfa8",
-  "clothing_dll_sha256": "f4249d5fc4046fc5f78ed58feff99ffaa1646f9b7fe4cd9681ecbce48e70687e",
-  "card_catalogue_count": 604,
-  "role_catalogue_count": 10
+  "outputs": [
+    {
+      "fixture": false,
+      "path": "D:\\zhifu\\Desktop\\code\\MotionBridge-GameMod\\private-repos\\FallenDoll-LocalUnlocks\\fd_clothing_guard\\Scripts\\fd_pose_unlock_v04.dll",
+      "bytes": 48128
+    },
+    {
+      "fixture": true,
+      "path": "D:\\zhifu\\Desktop\\code\\MotionBridge-GameMod\\private-repos\\FallenDoll-LocalUnlocks\\_build\\fd_pose_unlock-fixture.dll",
+      "bytes": 49664
+    }
+  ],
+  "compatibility": "required_target_bytes_and_interface_layouts",
+  "fixture_in_package": false,
+  "cache_override_in_package": false
 }

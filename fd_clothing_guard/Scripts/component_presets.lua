@@ -7,6 +7,8 @@ function M.open(d)
     local discovery_report
     local context_reports={}
     local restored={}
+    local ready_cycles={}
+    local ready_pending={}
     local function read(o,k)
         local okay,value=pcall(function() return o[k] end)
         if okay then return value end
@@ -124,6 +126,7 @@ function M.open(d)
         local path='/Script/Angelscript.A_PreviewCharacterManager:OnRolePresetEquipped'
         local operation=StaticFindObject(path)
         assert(valid(operation),'preview preset callback unavailable')
+        local material_state=d.materials and d.materials.arm(manager,value,profile)
         d.overlay.override(value.key,profile)
         local okay,problem=pcall(function()
             d.publish()
@@ -134,6 +137,7 @@ function M.open(d)
         end)
         d.overlay.override(value.key,nil)
         d.publish()
+        if d.materials then d.materials.applied(material_state,okay) end
         if not okay then error(problem) end
         return profile
     end
@@ -142,6 +146,7 @@ function M.open(d)
     end
     local function restore_ready(manager)
         if busy or not d.suit_component then return false end
+        if ready_pending[manager:GetAddress()] then return false end
         local ui,com=ui_of(manager)
         if not ui then return false end
         local value=context(manager,ui,com,true)
@@ -163,13 +168,43 @@ function M.open(d)
         busy=false
         if okay then
             d.notifications.context(manager)
-            d.log('COMPONENT AVATAR READY -> LOCAL RESTORED role='..value.key)
+            d.log('COMPONENT AVATAR READY -> LOCAL RESTORE DISPATCHED role='..value.key)
         else
+            restored[address]=nil
             d.log('COMPONENT AVATAR READY restore failed; local file kept: '..tostring(problem))
         end
         return okay
     end
+    local function avatar_ready(manager)
+        if busy or not valid(manager) then return false end
+        local actor=read(manager,'Character')
+        if not valid(actor) then return false end
+        local address=manager:GetAddress()
+        local cycle=(ready_cycles[address] or 0)+1
+        ready_cycles[address]=cycle
+        ready_pending[address]=cycle
+        local actor_address=actor:GetAddress()
+        local ui,com=ui_of(manager)
+        local selected=ui and context(manager,ui,com,true)
+        restored[address]=nil
+        -- A pooled actor can complete another activation at the same address.
+        -- Run once after the original completion broadcast has returned; a
+        -- superseded activation must never apply to a newer displayed role.
+        local function finish()
+            if ready_cycles[address]~=cycle or not valid(manager) then return end
+            ready_pending[address]=nil
+            local current=read(manager,'Character')
+            if not valid(current) or current:GetAddress()~=actor_address then return end
+            local page,costume=ui_of(manager)
+            local selection=page and context(manager,page,costume,true)
+            if selected and (not selection or selected.key~=selection.key) then return end
+            restore_ready(manager)
+        end
+        if d.defer then d.defer(finish) else finish() end
+        return true
+    end
     return {supports=function(manager) return component(manager)~=nil end,
+        avatar_ready=avatar_ready,
         restore_ready=restore_ready,
         tick=function(events)
             local count=0
@@ -194,6 +229,9 @@ function M.open(d)
             if not valid(expected) or expected:GetAddress()~=button:GetAddress() then return true end
             local value,reason=context(manager,ui,com)
             if not value then d.log('LOCAL COMPONENT PRESET waiting: '..tostring(reason));return true end
+            local address=manager:GetAddress()
+            ready_cycles[address]=(ready_cycles[address] or 0)+1
+            ready_pending[address]=nil
             busy=true
             local okay,problem=pcall(function()
                 if action=='auto' then

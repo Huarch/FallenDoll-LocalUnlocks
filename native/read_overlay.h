@@ -10,9 +10,9 @@ static uint32_t g_profiles_n;
 static BOOL g_catalogue_ready;
 static char g_overlay_nonce[129];
 static uintptr_t g_base;
-static void *g_read_targets[3], *g_read_originals[3];
-static unsigned char g_read_patched[3][32];
-static volatile LONG64 g_read_counts[3];
+static void *g_read_targets[5], *g_read_originals[5];
+static unsigned char g_read_patched[5][32];
+static volatile LONG64 g_read_counts[4];
 typedef void *(*WornFn)(void *,FDArray *,const FDArray *);
 typedef void (*ColorFn)(void *,const FDArray *,void *);
 typedef void (*OwnedFn)(void *,const FDArray *,FDArray *,FDArray *);
@@ -31,6 +31,7 @@ static void array_free(FDArray *a) {
     if(a->data) g_free(a->data);
     memset(a,0,sizeof(*a));
 }
+#include "hidden_clothing.h"
 static FDProfile *find_profile(const FDArray *name) {
     if(!name || !name->data || name->num<1 || name->num>128) return NULL;
     const WCHAR *s=name->data;

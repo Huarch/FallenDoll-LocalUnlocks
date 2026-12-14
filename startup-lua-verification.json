@@ -1,10 +1,10 @@
 {
   "passed": true,
   "checks": [
-    "recovery initializes local modules once; startup notification gated by pose_ready=True, appearance_ready=True",
-    "recovery initializes local modules once; startup notification gated by pose_ready=False, appearance_ready=True",
-    "recovery initializes local modules once; startup notification gated by pose_ready=True, appearance_ready=False",
-    "failed isolation keeps all local mutations and unlock initialization disabled"
+    "bounded startup recovery initializes local modules once and stops; startup notification gated by pose_ready=True, appearance_ready=True",
+    "bounded startup recovery initializes local modules once and stops; startup notification gated by pose_ready=False, appearance_ready=True",
+    "bounded startup recovery initializes local modules once and stops; startup notification gated by pose_ready=True, appearance_ready=False",
+    "terminal startup isolation failure stops the fast retry and keeps all local mutations disabled"
   ],
   "native_status_simulated": true,
   "game_used": false

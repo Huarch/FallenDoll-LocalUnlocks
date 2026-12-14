@@ -5,6 +5,7 @@
     "pubic visibility toggle retains original conditional color UI behavior",
     "room FemaleData also accepts FString; local UI reapplied after game refresh; isolation loss restores controls",
     "failed, empty or unknown name conversion never unlocks a guessed role; waiting messages deduplicated",
+    "invalid or empty userdata conversion never invokes native FString comparison after settings refresh",
     "hidden UI skipped; ordinary string names remain supported; adapter does not query/write real affinity",
     "missing widget reports once and recovers on appearance; no hotkeys or game automation"
   ],

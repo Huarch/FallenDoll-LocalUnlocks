@@ -14,6 +14,7 @@ DWORD FDMinHookVirtualAlloc2Error(void);
 
 typedef struct { const char *name; uintptr_t rva; unsigned char original[32]; } GuardTargetSpec;
 #include "targets.generated.h"
+#include "local-stats-target.generated.h"
 
 static HMODULE g_module;
 static WCHAR g_folder[2048];
@@ -142,27 +143,39 @@ static BOOL install_targets(const unsigned char expected[4][32]) {
     strcpy(g_install_phase,"initialize");
     MH_STATUS status = MH_Initialize();
     if (status != MH_OK) { g_install_status=status;g_install_win32=GetLastError();fail("minhook_initialize_failed"); return FALSE; }
-    unsigned limit=g_base?7:4;
-    void *all_targets[7],*all_detours[7];
+    unsigned limit=g_base?9:4;
+    void *all_targets[9],*all_detours[9];
     for(unsigned i=0;i<4;i++) {all_targets[i]=g_targets[i];all_detours[i]=detours[i];}
     if(g_base) {
-        void *reads[3]={(void*)&read_worn,(void*)&read_color,(void*)&read_owned};
-        for(unsigned i=0;i<3;i++) {
+        void *reads[5]={(void*)&read_worn,(void*)&read_color,(void*)&read_owned,(void*)&read_all_hidden,(void*)&read_hidden_table};
+        for(unsigned i=0;i<5;i++) {
             g_read_targets[i]=(void*)(g_base+kReadSpecs[i].rva);
             if(!readable_executable_range(g_read_targets[i],32) || memcmp(g_read_targets[i],kReadSpecs[i].original,32)) {
                 fail("read_target_bytes_mismatch");MH_Uninitialize();return FALSE;
             }
+            if(i<3) {
             void *helper=(void*)(g_base+kHelpers[i].rva);
             if(!readable_executable_range(helper,32) || memcmp(helper,kHelpers[i].original,32)) {
                 fail("allocator_or_catalogue_helper_mismatch");MH_Uninitialize();return FALSE;
+            }
             }
             all_targets[4+i]=g_read_targets[i];all_detours[4+i]=reads[i];
         }
     }
     if(g_base) {
+        for(unsigned i=0;i<2;i++) {
+            void *helper=(void*)(g_base+kHiddenHelpers[i].rva);
+            if(!readable_executable_range(helper,32) || memcmp(helper,kHiddenHelpers[i].original,32)) {
+                fail("hidden_catalogue_helper_mismatch");MH_Uninitialize();return FALSE;
+            }
+        }
+        g_hidden_bag=(HiddenBagFn)(g_base+kHiddenHelpers[0].rva);
+        g_hidden_rows=(HiddenRowsFn)(g_base+kHiddenHelpers[1].rva);
+    }
+    if(g_base) {
         g_resize=(ResizeFn)(g_base+kHelpers[0].rva);
         g_free=(FreeFn)(g_base+kHelpers[1].rva);
-        g_all=(OwnedFn)(g_base+kHelpers[2].rva);
+        g_all=&read_all_hidden;
     }
     unsigned created = 0;
     strcpy(g_install_phase,"create");
@@ -177,6 +190,7 @@ static BOOL install_targets(const unsigned char expected[4][32]) {
         if (status != MH_OK) break;
     }
     if (created == limit) {
+        if(g_base)g_hidden_rows=(HiddenRowsFn)g_read_originals[4];
         strcpy(g_install_phase,"queue");
         for (unsigned i = 0; i < limit; ++i) {
             g_install_index=(int)i;
@@ -217,12 +231,12 @@ static BOOL install_targets(const unsigned char expected[4][32]) {
         return FALSE;
     }
     for (unsigned i = 0; i < 4; ++i) memcpy(g_patched[i], g_targets[i], 32);
-    if(g_base) for(unsigned i=0;i<3;i++) memcpy(g_read_patched[i],g_read_targets[i],32);
+    if(g_base) for(unsigned i=0;i<5;i++) memcpy(g_read_patched[i],g_read_targets[i],32);
     strcpy(g_install_phase,"ready");g_install_index=-1;g_install_status=MH_OK;g_install_win32=0;
     strcpy(g_error, "");
     InterlockedExchange(&g_ready, 1);
     char ready[192];
-    snprintf(ready,sizeof(ready),"READY four clothing writes blocked and three clothing reads overlaid; allocator=%s; cache unchanged; runtime coverage unverified",
+    snprintf(ready,sizeof(ready),"READY four clothing writes blocked and five clothing reads overlaid; hidden catalogue view enabled; allocator=%s; cache unchanged; runtime coverage unverified",
              FDMinHookAllocatorMode());
     log_event(ready);
     return TRUE;
@@ -264,7 +278,7 @@ static void check_live_targets(void) {
             return;
         }
     }
-    if(g_base) for(unsigned i=0;i<3;i++) {
+    if(g_base) for(unsigned i=0;i<5;i++) {
         if(!readable_executable_range(g_read_targets[i],32) || memcmp(g_read_targets[i],g_read_patched[i],32)) {
             fail("live_read_hook_bytes_changed");return;
         }
@@ -298,12 +312,12 @@ static void write_status(void) {
         "\"process_created\":\"%llu\",\"ready\":%s,\"mode\":\"block_all_clothing_calls\","
         "\"game_runtime_verified\":false,\"abi\":\"fd-local-native-v2\",\"error\":\"%s\","
         "\"retryable\":%s,\"install_attempts\":%u,\"install_phase\":\"%s\",\"install_index\":%d,\"install_status\":%d,\"install_win32\":%lu,\"allocator\":\"%s\",\"virtualalloc2_win32\":%lu,"
-        "\"overlay_nonce\":\"%s\",\"read_overlay_roles\":%u,\"reads\":{\"worn\":%lld,\"color\":%lld,\"owned\":%lld},\"blocked\":{\"ClothesEquip\":%lld,\"ClothesModifyColor\":%lld,\"ClothesSavePreset\":%lld,\"ClothesEquipPreset\":%lld}}\n",
+        "\"overlay_nonce\":\"%s\",\"read_overlay_roles\":%u,\"hidden_catalogue_builds\":%lld,\"hidden_catalogue_added\":%lld,\"hidden_view_builds\":%lld,\"hidden_view_reads\":%lld,\"reads\":{\"worn\":%lld,\"color\":%lld,\"owned\":%lld},\"blocked\":{\"ClothesEquip\":%lld,\"ClothesModifyColor\":%lld,\"ClothesSavePreset\":%lld,\"ClothesEquipPreset\":%lld}}\n",
         nonce, (unsigned long)GetCurrentProcessId(), (unsigned long long)creation.QuadPart,
         InterlockedCompareExchange(&g_ready, 0, 0) ? "true" : "false", g_error,
         g_retry_allowed?"true":"false",g_attempts,g_install_phase,g_install_index,g_install_status,(unsigned long)g_install_win32,
         FDMinHookAllocatorMode(),(unsigned long)FDMinHookVirtualAlloc2Error(),
-        g_overlay_nonce,g_profiles_n,(long long)InterlockedCompareExchange64(&g_read_counts[0],0,0),
+        g_overlay_nonce,g_profiles_n,(long long)g_hidden_builds,(long long)g_hidden_added,(long long)g_hidden_view_builds,(long long)g_hidden_view_reads,(long long)InterlockedCompareExchange64(&g_read_counts[0],0,0),
         (long long)InterlockedCompareExchange64(&g_read_counts[1],0,0),(long long)InterlockedCompareExchange64(&g_read_counts[2],0,0),
         (long long)InterlockedCompareExchange64(&g_counts[0], 0, 0),
         (long long)InterlockedCompareExchange64(&g_counts[1], 0, 0),
@@ -361,6 +375,7 @@ __declspec(dllexport) int fd_guard_test_retry(void) {g_next_attempt=0;retry_clea
 __declspec(dllexport) int fd_guard_test_retryable(void) {return g_retry_allowed;}
 __declspec(dllexport) unsigned fd_guard_test_attempts(void) {return g_attempts;}
 __declspec(dllexport) int fd_guard_test_shutdown(void) {g_ready=0;g_retry_allowed=FALSE;return MH_Uninitialize();}
+__declspec(dllexport) int fd_guard_test_probe_ready(void) {check_live_targets();return g_ready;}
 /* READ-only fixture callbacks; these exports do not exist in production. */
 __declspec(dllexport) void fd_read_test_configure(void *worn,void *color,void *owned,void *all,void *resize,void *release) {
     initialize_folder_and_pin();g_read_originals[0]=worn;g_read_originals[1]=color;g_read_originals[2]=owned;
@@ -370,6 +385,15 @@ __declspec(dllexport) unsigned fd_read_test_reload(void) { reload_overlay();retu
 __declspec(dllexport) void *fd_read_test_worn(void *proxy,FDArray *out,FDArray *name) {return read_worn(proxy,out,name);}
 __declspec(dllexport) void fd_read_test_color(void *proxy,FDArray *name,void *out) {read_color(proxy,name,out);}
 __declspec(dllexport) void fd_read_test_owned(void *proxy,FDArray *name,FDArray *owned,FDArray *fresh) {read_owned(proxy,name,owned,fresh);}
+__declspec(dllexport) void fd_hidden_test_configure(void *original,void *bag,void *rows) {
+    g_read_originals[3]=original;g_hidden_bag=(HiddenBagFn)bag;g_hidden_rows=(HiddenRowsFn)rows;
+    g_all=&read_all_hidden;g_catalogue_ready=TRUE;
+}
+__declspec(dllexport) void fd_hidden_test_all(void *proxy,FDArray *role,FDArray *out,FDArray *extra) {read_all_hidden(proxy,role,out,extra);}
+__declspec(dllexport) void fd_hidden_test_table_source(void *original) {g_read_originals[4]=original;g_ready=1;}
+__declspec(dllexport) const FDArray *fd_hidden_test_table(void *proxy,unsigned char type) {return read_hidden_table(proxy,type);}
+__declspec(dllexport) LONG64 fd_hidden_test_view_builds(void) {return g_hidden_view_builds;}
+__declspec(dllexport) LONG64 fd_hidden_test_builds(void) {return g_hidden_builds;}
 __declspec(dllexport) void fd_read_test_disable(void) {g_ready=0;}
 __declspec(dllexport) void fd_capture_test_equip(void *proxy,FDArray *name,FDArray *parts) {block_equip(proxy,name,parts);}
 __declspec(dllexport) void fd_capture_test_color(void *proxy,FDArray *name,void *colors) {block_color(proxy,name,colors);}
@@ -381,4 +405,32 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved) {
     (void)reserved;
     if (reason == DLL_PROCESS_ATTACH) { g_module = instance; DisableThreadLibraryCalls(instance); }
     return TRUE;
+}
+
+/* Reuse this module's already allocated near-code trampoline page. This
+ * optional reader never disables clothing isolation if its own ABI changed. */
+static void *g_local_stats_original,*g_local_stats_detour;
+__declspec(dllexport) int fd_clothing_guard_attach_local_stats_reader(void *detour,void **original) {
+    void *target;
+    MH_STATUS result;
+    if(!original||!detour||!InterlockedCompareExchange(&g_ready,0,0))return 0;
+    *original=NULL;
+    if(g_local_stats_detour){
+        if(g_local_stats_detour!=detour)return 0;
+        *original=g_local_stats_original;return 1;
+    }
+    target=(void*)((uintptr_t)GetModuleHandleW(NULL)+kLocalStatsRead.rva);
+    if(!readable_executable_range(target,32)||!readable_executable_range(detour,1)
+       ||memcmp(target,kLocalStatsRead.original,32)){
+        log_event("LOCAL_STATS reader signature changed; local numerical simulation unavailable");return 0;
+    }
+    result=MH_CreateHook(target,detour,&g_local_stats_original);
+    if(result!=MH_OK){
+        char line[128];snprintf(line,sizeof(line),"LOCAL_STATS reader create failed=%d allocator=%s",(int)result,FDMinHookAllocatorMode());log_event(line);return 0;
+    }
+    *original=g_local_stats_original;
+    result=MH_EnableHook(target);
+    if(result!=MH_OK){MH_RemoveHook(target);g_local_stats_original=NULL;*original=NULL;log_event("LOCAL_STATS reader enable failed");return 0;}
+    g_local_stats_detour=detour;
+    log_event("LOCAL_STATS result-copy reader installed; account fields unchanged");return 1;
 }

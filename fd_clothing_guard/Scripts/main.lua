@@ -265,7 +265,7 @@ local function start_local()
         return dofile(directory..'auto_mode.lua').open(directory,log,function() return guarded('cached') end,auto_discovery)
     end)
     if auto_ok then auto_mode=auto_controller;auto_mode.tick() else log('automatic-mode local UI unavailable: '..tostring(auto_controller)) end
-    log('v0.8.76 candidate loaded; unowned experiment deferred local replication replies and original action notifications; empty behavior delegates accepted; owned network path retained; customization string guard and local wardrobe retained; event-driven playback, recovery=10s; settings discovery='..(settings_discovery and 'construction signals' or 'viewport/poll fallback'))
+    log('v0.8.83 candidate loaded; temporary local experiment stats enabled; clothing source result-copy visibility enabled; Alet lobby material completion bound to original effect; hidden clothing catalogue result copies enabled; lobby reactivation restores after the original ready event; native clothing/appearance/pose entries refreshed for the 2026-11-29 installed client; unowned experiment deferred local replication replies and original action notifications; empty behavior delegates accepted; owned network path retained; customization string guard and local wardrobe retained; event-driven playback, recovery=10s; settings discovery='..(settings_discovery and 'construction signals' or 'viewport/poll fallback'))
 end
 if status.ready~=true then
     log('POSE/ROLE not initialized for this process: waiting for verified clothing isolation; previous pose-response files are stale')

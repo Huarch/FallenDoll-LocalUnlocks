@@ -813,12 +813,23 @@ local function request_reload(reason,token)
     end
     if on_lifecycle then on_lifecycle(reason) end
 end
+local lobby_materials
 local events=dofile(directory..'events.lua').open(log,ui_action,request_reload,restore_avatar,
     function(manager,ui) if save_experiment_state then save_experiment_state(manager,ui) end end,local_avatar,
-    function(manager) if component_presets then component_presets.restore_ready(manager) end end)
+    function(manager) if component_presets then component_presets.avatar_ready(manager) end end,
+    function(manager,actor,effect) if lobby_materials then lobby_materials.complete(manager,actor,effect) end end)
+local function defer_lobby(callback)
+    if type(ExecuteWithDelay)=='function' then
+        ExecuteWithDelay(1,function() ExecuteInGameThread(callback) end)
+    else ExecuteInGameThread(callback) end
+end
+lobby_materials=dofile(directory..'lobby_materials.lua').open({storage=storage,equal=equivalent,
+    suit_component=suit_component,log=log,defer=defer_lobby,
+    bind=function(manager,actor,effect) return events.bind_lobby_materials(manager,actor,effect) end})
 component_presets=dofile(directory..'component_presets.lua').open({objects=objects,storage=storage,
     overlay=overlay,guarded=guarded,publish=publish_local,notifications=notifications,presets=local_presets,
-    log=log,vr_context=vr_room_context,vr_load=load_room,suit_component=suit_component})
+    log=log,vr_context=vr_room_context,vr_load=load_room,suit_component=suit_component,
+    defer=defer_lobby,materials=lobby_materials})
 local lobby_states={}
 local function is_female_character(actor)
     local okay,result=pcall(function()

@@ -7,6 +7,7 @@
     "appearance writes are captured locally; read copies restore full tattoo style ID9/type18, pubic visibility, color and remaining fields",
     "other roles and caller source buffers remain unchanged; engine allocator owns output copies",
     "file reload retains appearance independently of the game session",
+    "legacy appearance values survive a game update and migrate to the independent value schema",
     "cold player snapshot does not receive a synthetic appearance",
     "oversized arrays, nonfinite values and readiness loss suppress writes without replacing local values",
     "corrupt primary file recovers the backup; subsequent save preserves that valid backup",

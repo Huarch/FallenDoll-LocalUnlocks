@@ -1,7 +1,21 @@
 {
-  "version": "0.8.6-startup-recovery-candidate",
-  "native": "0.2.0-startup-recovery-candidate",
+  "version": "0.3.0-interface-v2",
+  "abi": "fd-local-native-v2",
+  "compiler": "C:\\Program Files\\LLVM\\bin\\clang-cl.exe",
   "runtime_verified": false,
-  "compiler": "C:\\Users\\zhifu\\scoop\\apps\\mingw-mstorsjo-llvm-ucrt\\current\\bin\\clang.EXE",
-  "dll_sha256": "e43701fd6deccbe1d789e27b001f9fade06af38e2e1a79d7657423a60340ce2a"
+  "outputs": [
+    {
+      "fixture": false,
+      "path": "D:\\zhifu\\Desktop\\code\\MotionBridge-GameMod\\private-repos\\FallenDoll-LocalUnlocks\\fd_clothing_guard\\Scripts\\fd_appearance_local_v02.dll",
+      "bytes": 40960
+    },
+    {
+      "fixture": true,
+      "path": "D:\\zhifu\\Desktop\\code\\MotionBridge-GameMod\\private-repos\\FallenDoll-LocalUnlocks\\_build\\fd_appearance_local-fixture.dll",
+      "bytes": 42496
+    }
+  ],
+  "compatibility": "required_target_bytes_and_interface_layouts",
+  "fixture_in_package": false,
+  "cache_override_in_package": false
 }

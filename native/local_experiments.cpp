@@ -179,7 +179,9 @@ static bool equal_action(Ptr left,Ptr right) {
     return bounded(a,4,64)&&bounded(b,4,64)&&a.num==b.num
         &&(!a.num||!std::memcmp(reinterpret_cast<void*>(a.data),reinterpret_cast<void*>(b.data),a.num*4));
 }
+#include "local_stats.h"
 static void discard() {
+    stats_finish();
     if(old_males&&bound.males)bound.males->DestroyAndFreeValue(old_males);
     if(request_males&&bound.males)bound.males->DestroyAndFreeValue(request_males);
     if(old_action&&bound.player_action)bound.player_action->DestroyAndFreeValue(old_action);
@@ -347,7 +349,7 @@ static void restore_action_reply() {
 }
 static void end_local(const char* reason,bool restore_action=true) {
     if(!active||ending)return;
-    ending=true;log_card(reason,local_card);
+    ending=true;stats_finish();log_card(reason,local_card);
     try {
         InternalScope scope;
         // Emulate only this local session's replicated stop. A genuine new
@@ -390,6 +392,7 @@ static void local_state(void* args) {
         // Original Out receives its original exit-animation response. A
         // subsequent Back follows original ExeExit; no forced controller state.
         unsigned char response[2]{state,0};InternalScope scope;
+        stats_climax_reply(state);
         invoke(bound.performer.pointer,bound.client_state,response);
         log_card("LOCAL_REPLY animation_state",local_card);
     },{true,false,L"FDLocalExperiments",L"local_animation_reply"});
@@ -422,6 +425,7 @@ static bool deliver_action_reply() {
         if(std::find(females.begin(),females.begin()+count,role)!=females.begin()+count
            &&std::find(roles.begin(),roles.end(),role)==roles.end())roles.push_back(role);
     }
+    if(!stats_prepare(roles))log_card("LOCAL_STATS unavailable_layout; playback_retained",local_card);
     local_action=bound.player_action->AllocateAndInitializeValue();
     if(!local_action)throw std::runtime_error("reply_action_allocation_failed");
     write<uint8_t>(at(reinterpret_cast<Ptr>(local_action),bound.action_type),2);
@@ -599,6 +603,8 @@ extern "C" __declspec(dllexport) int luaopen_fd_local_experiments(void*) {
         if(!values)throw std::runtime_error("exit_state_enum_unavailable");
         for(int64_t n=0;n<256;n++) {
             auto name=values->GetNameByValue(n).ToString();
+            if(name.find(L"ClimaxF")!=std::wstring::npos)stats_climax_flags[n]|=1;
+            if(name.find(L"ClimaxT")!=std::wstring::npos)stats_climax_flags[n]|=2;
             if(name==L"Back"||name.ends_with(L"::Back"))back_state=static_cast<int32_t>(n);
             if(name==L"Out"||name.ends_with(L"::Out"))out_state=static_cast<int32_t>(n);
             if(back_state>=0&&out_state>=0)break;
@@ -607,7 +613,7 @@ extern "C" __declspec(dllexport) int luaopen_fd_local_experiments(void*) {
         game_thread=GetCurrentThreadId();
         pre_id=H::RegisterProcessEventPreCallback(pre,{false,false,L"FDLocalExperiments",L"owned_or_local"});
         if(!pre_id)throw std::runtime_error("playback_callback_unavailable");
-        log("READY event_only; genuine_owned_forwarded; unowned_client_only; simulated_replication_reply; no_timer; pending_game_verification");
+        log("READY event_only; genuine_owned_forwarded; unowned_client_only; simulated_replication_reply; temporary_local_stats; session_frame_math_only; no_timer; pending_game_verification");
         status(true,"ready");
     } catch(const std::exception& error) {
         if(pre_id)H::UnregisterCallback(pre_id);pre_id=0;

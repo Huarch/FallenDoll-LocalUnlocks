@@ -6,6 +6,8 @@
     "role-specific slider visibility and existing tattoo counts remain unchanged",
     "loss of isolation restores local widget states; unknown roles do not open controls",
     "lobby CustomData and room FemaleData are scoped to the selected role",
+    "unreadable role names recover only through the exact original lobby/room settings owner; foreign UI/world/class/subscriber is rejected; isolation loss restores locks",
+    "original button/character events repair hair/tattoo after original relock without setter hooks; fresh ADA identity; one receiver; no idle work; isolation failure restores controls",
     "actual helper handshake rejects stale nonce, changed process, wrong executable and disabled guard before UI unlock",
     "pending startup leaves real UI locked, then recovered verified probe opens it; later stale status restores controls",
     "all distribution Lua modules parse"

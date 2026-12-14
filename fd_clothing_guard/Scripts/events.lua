@@ -44,7 +44,7 @@ function M.prepare(log)
     end
     return hub
 end
-function M.open(log,on_click,on_reload,on_avatar,on_dress_state,is_local_avatar,on_preview_ready)
+function M.open(log,on_click,on_reload,on_avatar,on_dress_state,is_local_avatar,on_preview_ready,on_lobby_materials)
     local hub=event_hub()
     local bridges,bound,failed={},{},{}
     local avatars,avatar_ready={},{}
@@ -92,7 +92,9 @@ function M.open(log,on_click,on_reload,on_avatar,on_dress_state,is_local_avatar,
             local object=remote:get()
             if not object or not object:IsValid() then return end
             local binding=bridges[object:GetAddress()]
-            if binding and binding.dress_state then
+            if binding and binding.lobby_materials then
+                if on_lobby_materials then on_lobby_materials(binding.owner,binding.actor,binding.effect) end
+            elseif binding and binding.dress_state then
                 if binding.owner:IsValid() and binding.ui:IsValid() and on_dress_state then
                     on_dress_state(binding.owner,binding.ui)
                 end
@@ -531,7 +533,16 @@ function M.open(log,on_click,on_reload,on_avatar,on_dress_state,is_local_avatar,
         if not okay then report('settings original delegates unavailable',result);return false end
         return result
     end
-    return {bind_customization=bind_customization,bind_preview=function(manager)
+    return {bind_lobby_materials=function(manager,actor,effect)
+        if not on_lobby_materials or not initialize() or not manager or not manager:IsValid()
+            or not actor or not actor:IsValid() or not effect or not effect:IsValid() then return false end
+        local okay,result=pcall(function()
+            return bridge(effect.OnPlayFinished,tostring(effect:GetAddress())..':lobby-materials',
+                'Alet lobby OnPlayFinished',{lobby_materials=true,owner=manager,actor=actor,effect=effect})
+        end)
+        if not okay then report('Alet lobby effect delegate unavailable',result);return false end
+        return result
+    end,bind_customization=bind_customization,bind_preview=function(manager)
         if not on_preview_ready or not initialize() or not manager or not manager:IsValid() then return false end
         local okay,result=pcall(function()
             return bridge(manager.EventChangeCharacterApplied,tostring(manager:GetAddress())..':preview-ready',
